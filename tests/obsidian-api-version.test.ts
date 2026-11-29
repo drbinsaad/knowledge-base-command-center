@@ -88,16 +88,20 @@ for (const [label, manifest, declarations] of invalidInputs) {
     const result = checkObsidianApiVersion({ files: [], manifestText: manifest, declarationsText: declarations });
     assert.ok(result.problems.length > 0);
     // Replace only CLI input reads in this child process; no on-disk fixtures or repo mutations.
+    // The real declarations stay on disk: Linux caps one command-line argument at 128 KiB.
+    const replacements = { manifest, declarations: declarations === declarationsText ? undefined : declarations };
     const preload = `import fs from 'node:fs/promises'; import { syncBuiltinESMExports } from 'node:module';
-      const original = fs.readFile; const inputs = ${JSON.stringify({ manifest, declarations })};
+      const original = fs.readFile; const inputs = ${JSON.stringify(replacements)};
       fs.readFile = async function(file, ...args) {
         const name = String(file); let value;
         if (name.endsWith('/manifest.json')) value = inputs.manifest;
         else if (name.endsWith('/obsidian/obsidian.d.ts')) value = inputs.declarations;
-        else return original.call(this, file, ...args);
+        if (value === undefined) return original.call(this, file, ...args);
         if (value === null) throw new Error('synthetic unreadable input'); return value;
       }; syncBuiltinESMExports();`;
-    const cli = spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(preload)}`, script], { cwd: os.tmpdir(), encoding: "utf8" });
+    const preloadUrl = `data:text/javascript,${encodeURIComponent(preload)}`;
+    assert.ok(preloadUrl.length < 128 * 1024, "preload must fit in one Linux command-line argument");
+    const cli = spawnSync(process.execPath, ["--import", preloadUrl, script], { cwd: os.tmpdir(), encoding: "utf8" });
     assert.equal(cli.status, 1, cli.stderr);
     assert.match(cli.stderr, /obsidian-api: cannot check:/);
     assert.doesNotMatch(cli.stdout, /0 findings/);
