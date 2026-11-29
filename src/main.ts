@@ -1247,6 +1247,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   }
 
   onunload(): void {
+    // Obsidian removes the Settings tab just before onunload. On iPhone its
+    // hide(), which flushes a typed draft, waits for a close animation and
+    // would run after this point, so queue that one flush while saves are
+    // still accepted. Everything requested after this line is refused.
+    this.settingsTab?.flushTextDraftBeforeUnload();
     this.unloaded = true;
     this.dismissActiveNoteOrganizer();
     const hadActiveUpdateAnnouncement = this.activeUpdateAnnouncementModal !== null;
@@ -3583,7 +3588,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     };
   }
 
-  async savePluginData(): Promise<void> {
+  async savePluginData(options: { finishAfterUnload?: boolean } = {}): Promise<void> {
     // A reload worker is itself queued on the shared logical barrier and waits
     // for every already-started local transaction to become idle. Registering
     // a new busy direct save behind that worker would deadlock: the worker
@@ -3593,7 +3598,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // the queue even while presentation temporarily lowers the busy flag.
     if (this.isExternalReloadInProgress()) return this.savePluginDataOperation();
     this.directSaveBusyCount += 1;
-    const operation = this.enqueueAppLogicalOperation(() => this.savePluginDataOperation());
+    // enqueueAppLogicalOperation refuses work once unloaded, so the flag below
+    // only reaches a Settings draft flush that was queued while still loaded.
+    const finishAfterUnload = options.finishAfterUnload === true;
+    const operation = this.enqueueAppLogicalOperation(() => this.savePluginDataOperation(false, finishAfterUnload));
     this.directSaveTransactionQueue = operation.then(() => undefined, () => undefined);
     try {
       await operation;
@@ -3603,8 +3611,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     }
   }
 
-  private async savePluginDataOperation(withinExternalReload = false): Promise<void> {
-    if (this.unloaded) throw new Error("This plugin instance was unloaded before the change could be saved.");
+  private async savePluginDataOperation(withinExternalReload = false, finishAfterUnload = false): Promise<void> {
+    // A Settings draft flush accepted before onunload may finish, like other
+    // in-flight logical transactions: a replacement instance waits for this
+    // logical tail before reading, and Sync and read-only checks still apply.
+    if (this.unloaded && !finishAfterUnload) throw new Error("This plugin instance was unloaded before the change could be saved.");
     if (this.persistenceUncertain) throw new Error(this.dataCompatibilityWarning);
     if (this.dataCompatibilityWarning) return;
     // Resolve the owning base before the external-reload guard. A direct save
