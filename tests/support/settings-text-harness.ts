@@ -106,12 +106,17 @@ export function harness(options: {
     getFollowUpCategories: () => [],
     countOrphanedByPrimaryFolderChange: () => 0,
     countOrphanedByProposalFolderChange: () => options.orphaned ?? 0,
-    savePluginData: async () => {
+    savePluginData: async (saveOptions?: { finishAfterUnload?: boolean }) => {
       state.attempts++;
+      // KBCC refuses to queue any new save once unloaded.
+      if (state.unloaded) throw new Error("This plugin instance was unloaded before its operation could start.");
       // KBCC queues savePluginDataOperation on barrier.logicalTail.then(...),
-      // so its unloaded check runs at least one microtask after the call.
+      // so its unloaded check runs at least one microtask after the call. A
+      // Settings draft flush queued while loaded may still finish (T22).
       await Promise.resolve();
-      if (state.unloaded) throw new Error("This plugin instance was unloaded before the change could be saved.");
+      if (state.unloaded && saveOptions?.finishAfterUnload !== true) {
+        throw new Error("This plugin instance was unloaded before the change could be saved.");
+      }
       saved.push(structuredClone(host.data));
     },
     // No rejected semantic head exists when unload rejects before any write.

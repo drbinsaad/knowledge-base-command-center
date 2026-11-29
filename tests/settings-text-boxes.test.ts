@@ -337,9 +337,7 @@ test("Inbox folder does not commit a typed draft when Settings closes", async ()
   assert.equal(h.data.settings.proposalFolder, "Old Inbox");
 });
 
-test("T22: a rendered draft typed just before plugin unload reaches disk", {
-  todo: "T22: save a Settings draft typed just before the plugin shuts down",
-}, async () => {
+test("T22: a rendered draft typed just before plugin unload reaches disk", async () => {
   const h = harness();
   const draft = "Description typed immediately before unload";
   h.box("Header description").type(draft);
