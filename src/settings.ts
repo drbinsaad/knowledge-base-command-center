@@ -29,7 +29,7 @@ import { ConfirmModal, createOpenedBaseGuard, DEFAULT_NOTE_FOLDER_DESCRIPTION, S
 
 interface SettingsHost extends Plugin {
   data: PluginData;
-  savePluginData(): Promise<void>;
+  savePluginData(options?: { finishAfterUnload?: boolean }): Promise<void>;
   saveCompensatingRollback(): Promise<void>;
   markPersistenceUncertain(message: string): void;
   refreshViews(): Promise<void>;
@@ -199,7 +199,9 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
       this.update();
       return false;
     }
-    const saved = await this.save(refresh);
+    // A typed draft flush queued while the plugin is loaded may finish even if
+    // Obsidian unloads the plugin before the queued save starts (T22).
+    const saved = await this.save(refresh, [], true);
     if (saved || !acceptCompensatedRejection) return saved;
     // The user's requested value was rejected, but a base lifecycle operation
     // only needs memory and disk to have converged. The save barrier resolves
@@ -233,9 +235,10 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
   private async save(
     refresh = true,
     directDataFields: readonly DirectSettingsDataField[] = [],
+    finishAfterUnload = false,
   ): Promise<boolean> {
     if (refresh) this.requestSettingsRefresh();
-    const operation = this.performSave(refresh, directDataFields);
+    const operation = this.performSave(refresh, directDataFields, finishAfterUnload);
     this.settingsSaveBarrier = operation.then(
       () => !this.settingsWriteUncertain && !(this.host.isDataReadOnly?.() ?? false),
       () => false,
@@ -246,6 +249,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
   private async performSave(
     refresh: boolean,
     directDataFields: readonly DirectSettingsDataField[],
+    finishAfterUnload: boolean,
   ): Promise<boolean> {
     const effectiveRefresh = refresh || this.bufferedTextSaveRefresh || this.settingsRefreshPending;
     const refreshGeneration = this.settingsRefreshGeneration;
@@ -279,7 +283,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
     const attempted = cloneJsonValue(this.host.data);
     this.pendingSettingsSaves += 1;
     try {
-      await this.host.savePluginData();
+      await this.host.savePluginData(finishAfterUnload ? { finishAfterUnload } : undefined);
     } catch (error) {
       // Text controls can start another save while this one is in flight. An
       // older rejection must not roll back the newer live value; the latest
@@ -1286,5 +1290,10 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
   override hide(): void {
     void this.flushBufferedTextSave();
     super.hide();
+  }
+
+  /** Queue a typed draft at plugin shut-down, before saves are refused (T22). */
+  flushTextDraftBeforeUnload(): void {
+    void this.flushBufferedTextSave();
   }
 }
