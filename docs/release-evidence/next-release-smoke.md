@@ -1,6 +1,20 @@
-# 0.27.1 device and Sync smoke record
+# 0.27.2 device and Sync smoke record
 
-Active candidate: 0.27.1 Note opening and recovery. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.1-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+Active candidate: 0.27.2 Settings saving. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.2-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+
+| Flow | Pass criteria | Physical result |
+| --- | --- | --- |
+| Settings draft at shutdown | Typing on the Settings page, then turning the plugin off or updating it, keeps the typed value after restart. | Unexecuted |
+| Save after stop | A save requested after the plugin has stopped is refused and writes nothing. | Unexecuted |
+| Native input | Keyboard, VoiceOver, large text, safe areas and orientation keep Settings controls usable. | Unexecuted |
+| Two-device Sync | A draft saved at shutdown settles safely; unsupported data remains read-only. | Unexecuted |
+| Update news | 0.27.1 upgrade displays 0.27.2 highlights once with its exact release link. | Unexecuted |
+
+No native desktop Obsidian or mobile-emulation workflow was run separately for 0.27.2; the automated gates in the release evidence do not execute these physical rows.
+
+## Historical 0.27.1 device and Sync smoke record
+
+Historical candidate: 0.27.1 Note opening and recovery. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.1-iphone.md). This is not a physical-device Pass. No historical approval is reused.
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |

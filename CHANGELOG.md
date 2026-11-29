@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.27.2
+
+### Settings saving
+
+- If the Settings page is open with unsaved typing when the plugin stops, for example when it is turned off or updated, that typing is now saved. Before, it could be undone and the old value shown again. This also covers iPhone, where Obsidian closes the Settings page after the plugin stops (automated tests only; not checked on a physical device).
+- Saves asked for after the plugin has stopped are still refused. Sync, read-only and newer-data safeguards are unchanged.
+
+### Maintenance
+
+- Development tools updated, including eslint 10. No runtime dependencies were added.
+- Export and import selection code was tidied with no change in behaviour. Export files keep the same contents.
+- Release workflow actions moved to newer pinned versions.
+- A new release check confirms the plugin uses no Obsidian feature newer than its minimum version, 1.13.0.
+- Minimum Obsidian remains 1.13.0. Plugin and command IDs, data formats, CSS and size limits are unchanged. No network access is added.
+- Physical iPhone/iPad, VoiceOver, native touch/keyboard and two-device Sync remain **unverified** for 0.27.2. See the [0.27.2 evidence](https://github.com/drbinsaad/knowledge-base-command-center/blob/0.27.2/docs/release-evidence/0.27.2-iphone.md).
+
 ## 0.27.1
 
 ### Note opening and recovery

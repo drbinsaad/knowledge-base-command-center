@@ -2,7 +2,19 @@
 
 Complete this checklist on a physical iPhone before tagging a release that changes search, navigation, modals, import/export, Sync handling, or mobile styles. Simulator and automated DOM results may accompany this record but do not replace it.
 
-## 0.27.1 Note opening and recovery
+## 0.27.2 Settings saving
+
+Status: **Maintainer-authorized waiver for 0.27.2 only — Unverified — not executed on a physical iPhone or iPad.** On 29 November 2026 the maintainer replied **“Publish 0.27.2”** to the explicit 0.27.2 release question covering physical iPhone/iPad, VoiceOver, native touch/keyboard and controlled two-device Sync limitations. Automated checks supplement, but do not execute, these physical rows. See the [0.27.2 evidence](release-evidence/0.27.2-iphone.md). No earlier waiver is reused.
+
+1. On iPhone and iPad, type into a Settings text field and, before leaving it, turn the plugin off or update it. After the plugin starts again, the typed value is kept.
+2. After the plugin has stopped, a further save request is refused and no data is written.
+3. Verify Sync, read-only and newer-data protection across two devices while a Settings draft is saved at shutdown, including delayed delivery and restart.
+4. Verify VoiceOver, native keyboard, large text, safe areas, RTL, orientation and touch target usability on physical iPhone/iPad.
+5. Upgrade from 0.27.1 and verify two highlights, reachable actions, no replay after reload and exactly https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.27.2 in What's new.
+
+All physical rows remain **Unexecuted**. This is not a physical-device Pass.
+
+## Historical 0.27.1 Note opening and recovery
 
 Status: **Maintainer-authorized waiver for 0.27.1 only — Unverified — not executed on a physical iPhone or iPad.** On 26 November 2026 the maintainer replied **“Publish”** to the explicit 0.27.1 release question covering physical iPhone/iPad, VoiceOver, native touch/keyboard and controlled two-device Sync limitations. Desktop Obsidian and mobile-emulation checks supplement, but do not execute, these physical rows. See the [0.27.1 evidence](release-evidence/0.27.1-iphone.md). No earlier waiver is reused.
 
