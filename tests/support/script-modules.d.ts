@@ -45,3 +45,23 @@ declare module "*/check-import-graph.mjs" {
     allowed?: ReadonlyArray<ReadonlyArray<string>>,
   ): GraphEvaluation;
 }
+
+declare module "*/check-obsidian-api-version.mjs" {
+  export interface ApiVersionFinding {
+    file: string;
+    line: number;
+    api: string;
+    since: string;
+    minAppVersion: string;
+  }
+  export function checkObsidianApiVersion(input: {
+    files: ReadonlyArray<readonly [string, string]>;
+    manifestText: string | null;
+    declarationsText: string | null;
+  }): {
+    minAppVersion: string | null;
+    sinceTagCount: number;
+    findings: ApiVersionFinding[];
+    problems: string[];
+  };
+}
