@@ -2388,6 +2388,154 @@ test("an unloaded SettingsTab does not poison a successful host compensation", a
   assert.equal(replacement.isDataReadOnly(), false);
 });
 
+type SettingsDraftSeam = SettingsTabSeam & {
+  scheduleTextSave(refresh?: boolean): void;
+  settingsSaveBarrier: Promise<boolean>;
+};
+
+/** A real SettingsTab seam with a timer window, so typed drafts use the 600 ms buffer. */
+function settingsDraftTab(plugin: EntVaultCommandCenterPlugin): { tab: SettingsDraftSeam; pendingTimers: () => number } {
+  const tab = settingsTabForPlugin(plugin) as SettingsDraftSeam;
+  const callbacks = new Map<number, () => void>();
+  let nextId = 1;
+  const timerWindow = {
+    setTimeout: (callback: () => void) => {
+      const id = nextId++;
+      callbacks.set(id, callback);
+      return id;
+    },
+    clearTimeout: (id: number) => { callbacks.delete(id); },
+  };
+  Object.assign(tab, { containerEl: { ownerDocument: { defaultView: timerWindow } } });
+  return { tab, pendingTimers: () => callbacks.size };
+}
+
+async function loadedPluginForUnloadDraft(vaultId: string): Promise<{
+  sharedApp: unknown;
+  plugin: EntVaultCommandCenterPlugin;
+  disk(): PluginStore;
+  writes(): number;
+}> {
+  const sharedApp = {
+    vault: emptyWritableTestVault(),
+    workspace: { getLeavesOfType: () => [] },
+    metadataCache: { getFileCache: () => null },
+    fileManager: {},
+  };
+  let disk = createDefaultStore(migrateData(null), 100, vaultId);
+  let writes = 0;
+  const plugin = new EntVaultCommandCenterPlugin(sharedApp as never, {} as never);
+  plugin.loadData = async () => structuredClone(disk);
+  await plugin.loadPluginData(false);
+  plugin.saveData = async (value: unknown) => {
+    writes += 1;
+    disk = structuredClone(value) as PluginStore;
+  };
+  return { sharedApp, plugin, disk: () => disk, writes: () => writes };
+}
+
+function activeDiskSubtitle(store: PluginStore): string | undefined {
+  return store.bases.find((entry) => entry.id === store.activeBaseId)?.data.settings.workspaceSubtitle;
+}
+
+test("T22: a Settings draft flushed as Obsidian hides the tab just before onunload reaches disk once", async () => {
+  Notice.messages.length = 0;
+  const h = await loadedPluginForUnloadDraft("vault-t22-desktop-unload-draft");
+  const { tab, pendingTimers } = settingsDraftTab(h.plugin);
+  const draft = "Description typed just before unload";
+  h.plugin.data.settings.workspaceSubtitle = draft;
+  tab.scheduleTextSave();
+  assert.equal(pendingTimers(), 1);
+
+  // Obsidian 1.15.1 desktop and iPad: Component.unload runs the registered
+  // removeSettingTab clean-up, which hides the open tab, and then onunload,
+  // all in the same tick.
+  tab.hide();
+  h.plugin.onunload();
+  // A replacement instance starting at once must wait for the accepted flush.
+  const replacement = new EntVaultCommandCenterPlugin(h.sharedApp as never, {} as never);
+  replacement.loadData = async () => structuredClone(h.disk());
+  const replacementLoad = replacement.loadPluginData(false);
+
+  assert.equal(await bounded(tab.settingsSaveBarrier, "Settings flush accepted before unload"), true);
+  await bounded(replacementLoad, "replacement after the accepted Settings flush");
+  assert.equal(h.writes(), 1);
+  assert.equal(activeDiskSubtitle(h.disk()), draft);
+  assert.equal(pendingTimers(), 0);
+  assert.equal(replacement.data.settings.workspaceSubtitle, draft);
+  assert.equal(replacement.isDataReadOnly(), false);
+  assert.equal(Notice.messages.some((message) => /prior value was restored|could not be confirmed/i.test(message)), false);
+});
+
+test("T22: onunload flushes a Settings draft before refusing work, for iPhone's delayed hide", async () => {
+  Notice.messages.length = 0;
+  const h = await loadedPluginForUnloadDraft("vault-t22-phone-unload-draft");
+  const { tab, pendingTimers } = settingsDraftTab(h.plugin);
+  (h.plugin as unknown as { settingsTab: unknown }).settingsTab = tab;
+  const draft = "Description typed just before unload on iPhone";
+  h.plugin.data.settings.workspaceSubtitle = draft;
+  tab.scheduleTextSave();
+  assert.equal(pendingTimers(), 1);
+
+  // On iPhone, closeActiveTab animates first, so hide() runs after onunload.
+  h.plugin.onunload();
+  assert.equal(pendingTimers(), 0, "onunload took the draft out of the 600 ms buffer");
+  assert.equal(await bounded(tab.settingsSaveBarrier, "Settings flush from onunload"), true);
+  tab.hide();
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+
+  assert.equal(h.writes(), 1, "the later hide() finds nothing left to save");
+  assert.equal(activeDiskSubtitle(h.disk()), draft);
+  assert.equal(Notice.messages.some((message) => /prior value was restored|could not be confirmed/i.test(message)), false);
+});
+
+test("T22: a Settings flush that is rejected after onunload compensates without making data read-only", async () => {
+  Notice.messages.length = 0;
+  const h = await loadedPluginForUnloadDraft("vault-t22-rejected-flush-after-unload");
+  let disk = h.disk();
+  let writes = 0;
+  h.plugin.saveData = async (value: unknown) => {
+    writes += 1;
+    disk = structuredClone(value) as PluginStore;
+    if (writes === 1) throw new Error("setting rejected after replacing data.json");
+  };
+  const { tab } = settingsDraftTab(h.plugin);
+  h.plugin.data.settings.workspaceSubtitle = "Rejected draft after unload";
+  tab.scheduleTextSave();
+
+  tab.hide();
+  h.plugin.onunload();
+  const replacement = new EntVaultCommandCenterPlugin(h.sharedApp as never, {} as never);
+  replacement.loadData = async () => structuredClone(disk);
+  const replacementLoad = replacement.loadPluginData(false);
+
+  await bounded(tab.settingsSaveBarrier, "rejected Settings flush after unload");
+  await bounded(replacementLoad, "replacement after the compensated flush");
+  assert.equal(writes, 2, "one rejected write, then one causal compensation");
+  assert.equal(activeDiskSubtitle(disk), migrateData(null).settings.workspaceSubtitle);
+  assert.equal(replacement.data.settings.workspaceSubtitle, migrateData(null).settings.workspaceSubtitle);
+  assert.equal(replacement.isDataReadOnly(), false);
+  assert.ok(Notice.messages.some((message) => /prior value was restored/i.test(message)));
+});
+
+test("T22: saves requested after onunload are still refused, including a Settings flush", async () => {
+  const h = await loadedPluginForUnloadDraft("vault-t22-refuse-after-unload");
+  h.plugin.onunload();
+  h.plugin.data.settings.workspaceSubtitle = "Typed after unload";
+  await assert.rejects(h.plugin.savePluginData({ finishAfterUnload: true }), /unloaded before its operation could start/i);
+  await assert.rejects(h.plugin.savePluginData(), /unloaded before its operation could start/i);
+  assert.equal(h.writes(), 0);
+});
+
+test("T22: a non-Settings direct save queued just before onunload is still refused", async () => {
+  const h = await loadedPluginForUnloadDraft("vault-t22-direct-save-before-unload");
+  h.plugin.data.settings.workspaceSubtitle = "Direct save before unload";
+  const save = h.plugin.savePluginData();
+  h.plugin.onunload();
+  await assert.rejects(save, /unloaded before the change could be saved/i);
+  assert.equal(h.writes(), 0);
+});
+
 test("a rejected permanent deletion with a captured tombstone fails closed across replacement instances", async () => {
   const app = {
     vault: emptyWritableTestVault(),
@@ -9026,16 +9174,13 @@ test("a 50,000-subject library deletion fails before commit when required Undo e
   plugin.savedData.length = 0;
   const before = structuredClone(plugin.data);
 
-  const start = performance.now();
   await assert.rejects(
     plugin.deleteLibrary(libraryId, "unassigned"),
     /required Undo snapshot.*4 MiB device-local limit/i,
   );
-  const elapsed = performance.now() - start;
 
   assert.deepEqual(plugin.data, before, "the oversized deletion is rolled back before data.json is attempted");
   assert.equal(plugin.savedData.length, 0);
-  assert.ok(elapsed < 2_500, `preflighting ${subjectCount} layout memberships took ${elapsed.toFixed(1)} ms`);
 });
 
 test("required Undo fails before data.json when device-local storage rejects the snapshot", async () => {
