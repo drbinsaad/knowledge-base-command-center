@@ -17,7 +17,7 @@ async function fixture(behavior: "same-tab" | "new-tab", otherTab: "empty" | "be
   const kbccView = Object.assign(Object.create(EntVaultCommandCenterView.prototype), {
     getViewType: () => VIEW_TYPE,
     navigation: false,
-    captureReturnViewState: () => ({ activeTab: "collections", selectedPath: null, query: "", detailVisible: false, browseRowLimit: 900, browseStructureLimit: 600, listScrollTop: 0, detailScrollTop: 0 }),
+    captureReturnViewState: () => ({ activeTab: "collections", selectedPath: "", query: "", detailVisible: false, browseRowLimit: 900, browseStructureLimit: 600, listScrollTop: 0, detailScrollTop: 0 }),
   });
   const kbccLeaf = workspace.addLeaf(kbccView as never, true);
   const other = workspace.addLeaf(otherTab === "empty" ? emptyView() : markdownView(new TFile(BETA)), true);
