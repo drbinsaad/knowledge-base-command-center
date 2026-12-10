@@ -1291,6 +1291,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       await leaf.setViewState({ type: VIEW_TYPE, active: true });
     }
     await this.app.workspace.revealLeaf(leaf);
+    // Reveal only selects the tab; make it the active leaf so later opens see it.
+    this.app.workspace.setActiveLeaf(leaf, { focus: true });
     if (!(leaf.view instanceof EntVaultCommandCenterView)) throw new Error(`${this.data.settings.workspaceName} could not be opened.`);
     return leaf.view;
   }
@@ -11896,5 +11898,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // This is an explicit Open action. A new tab may otherwise inherit the
     // host's background-tab preference and leave the user on note details.
     await leaf.openFile(file, { active: true });
+    // setActiveLeaf skips tab selection when the leaf is already active but hidden.
+    await this.app.workspace.revealLeaf(leaf);
   }
 }
