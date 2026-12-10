@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.27.3
+
+### Note opening
+
+- A note opened from a Command Center window, for example from Manage index, now comes to the front. Before, it could load in a hidden tab, so nothing seemed to happen. Showing the Command Center also makes it the current tab.
+
+### Damaged data file
+
+- If the plugin's data file (`data.json`) is damaged and cannot be read, the plugin no longer starts empty. At start-up it restores its automatic backup from the same device, or, when there is no usable backup, stays read-only with a message. The damaged file is always kept as a dated copy and is never overwritten.
+- A data file that is truly missing is handled as before. A damaged file that arrives through Sync while the plugin is running is not covered by this change.
+
+### Maintenance
+
+- One development tool (cross-spawn) was updated in the lock file. No runtime dependencies were added.
+- Minimum Obsidian remains 1.13.0. Plugin and command IDs, data formats, CSS and size limits are unchanged. No network access is added.
+- Physical iPhone/iPad, VoiceOver, native touch/keyboard and two-device Sync remain **unverified** for 0.27.3. See the [0.27.3 evidence](https://github.com/drbinsaad/knowledge-base-command-center/blob/0.27.3/docs/release-evidence/0.27.3-iphone.md).
+
 ## 0.27.2
 
 ### Settings saving

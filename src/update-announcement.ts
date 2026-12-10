@@ -20,19 +20,19 @@ interface ParsedSemanticVersion {
   prerelease: string[] | null;
 }
 
-export const UPDATE_ANNOUNCEMENT_0_27_2: UpdateAnnouncement = {
-  version: "0.27.2",
-  title: "What’s new in Knowledge Base Command Center 0.27.2",
-  intro: "Settings changes are kept when the plugin stops.",
+export const UPDATE_ANNOUNCEMENT_0_27_3: UpdateAnnouncement = {
+  version: "0.27.3",
+  title: "What’s new in Knowledge Base Command Center 0.27.3",
+  intro: "Opened notes come to the front, and a damaged data file is recovered.",
   highlights: [
-    "Text typed on the Settings page is saved, even if the plugin is turned off or updated straight away.",
-    "Sync, read-only and newer-data safeguards are unchanged.",
+    "A note opened from a Command Center dialog now comes to the front instead of loading in a hidden tab.",
+    "If the data file is damaged, the automatic backup is restored or the plugin stays read-only. The damaged file is kept as a dated copy.",
   ],
-  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.27.2",
+  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.27.3",
 };
 
 const ANNOUNCEMENTS = new Map<string, UpdateAnnouncement>([
-  [UPDATE_ANNOUNCEMENT_0_27_2.version, UPDATE_ANNOUNCEMENT_0_27_2],
+  [UPDATE_ANNOUNCEMENT_0_27_3.version, UPDATE_ANNOUNCEMENT_0_27_3],
 ]);
 
 function parseSemanticVersion(value: string): ParsedSemanticVersion | null {
