@@ -14502,6 +14502,11 @@ test("restart recovery after a torn rejected save restores only the last committ
           return value;
         },
         write: async (path: string, content: string) => { files.set(path, content); },
+        list: async () => ({ files: [...files.keys()], folders: [] as string[] }),
+        stat: async (path: string) => {
+          const value = files.get(path);
+          return value === undefined ? null : { size: new TextEncoder().encode(value).length, mtime: 0, ctime: 0, type: "file" };
+        },
       },
     },
     workspace: { getLeavesOfType: () => [] },
@@ -14693,9 +14698,12 @@ test("corrupt-primary recovery cancels if Sync replaces data.json during the bac
     vault: {
       ...emptyWritableTestVault(),
       adapter: {
-        exists: async () => true,
+        exists: async (path: string) => !path.includes("data.json.corrupt-"),
+        list: async () => ({ files: [] as string[], folders: [] as string[] }),
+        stat: async () => null,
         read: async (path: string) => {
           if (path.endsWith("data.json.bak")) return JSON.stringify(backupStore);
+          if (path.includes("data.json.corrupt-")) return corruptPrimary;
           primaryReads += 1;
           return primaryReads <= 2 ? corruptPrimary : JSON.stringify(syncedStore);
         },
@@ -14739,6 +14747,8 @@ test("an unpreservable corrupt primary opens a valid backup read-only without re
       ...emptyWritableTestVault(),
       adapter: {
         exists: async (path: string) => path.endsWith("data.json") || path.endsWith("data.json.bak"),
+        list: async () => ({ files: [] as string[], folders: [] as string[] }),
+        stat: async () => null,
         read: async (path: string) => path.endsWith("data.json.bak")
           ? JSON.stringify(backupStore)
           : corruptPrimary,
