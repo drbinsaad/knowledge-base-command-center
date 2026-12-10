@@ -741,6 +741,7 @@ test("note opening persists an exact return route before same-tab replacement an
     },
     workspace: {
       getLeavesOfType: () => [],
+      revealLeaf: async () => {},
       getLeaf: () => ({
         openFile: async () => {
           routeWasDurableBeforeOpen = localValues.has(KBCC_RETURN_NAVIGATION_STATE_KEY);
@@ -886,6 +887,7 @@ test("return capture is best-effort, never intercepts Base files, and never bloc
     },
     workspace: {
       getLeavesOfType: () => [],
+      revealLeaf: async () => {},
       getLeaf: () => ({ openFile: async (file: TFile) => { opened.push(file.path); } }),
     },
     metadataCache: { getFileCache: () => ({ frontmatter: {} }), resolvedLinks: {} },

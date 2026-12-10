@@ -18,6 +18,7 @@ async function fixture(behavior: "same-tab" | "split" | "new-tab", openFailure?:
     vault: { configDir: ".obsidian", getMarkdownFiles: () => [], getAbstractFileByPath: () => null },
     workspace: {
       getLeavesOfType: () => [],
+      revealLeaf: async () => {},
       getLeaf: (...args: unknown[]) => {
         leafRequests.push(args);
         return {
