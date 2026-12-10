@@ -79,6 +79,7 @@ function harness(
   };
   (plugin as unknown as { saveData: (value: unknown) => Promise<void> }).saveData = async (value: unknown) => {
     primarySaves.push(structuredClone(value));
+    writes.push(`save:${PRIMARY}`);
     map.set(PRIMARY, JSON.stringify(value));
   };
   Notice.messages.length = 0;
@@ -108,7 +109,7 @@ test("case 2: loadData gives undefined but the file vanished before the second l
 
 test("case 3: unreadable data.json with a good backup restores the backup and keeps the damaged bytes", async () => {
   const h = harness({ [PRIMARY]: TORN, [BACKUP]: storeText("Recovered organization") });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.sourceWasMissing, false, "must not be called missing");
   assert.equal(result.compatible, true);
   assert.equal(h.plugin.dataCompatibilityWarning, "");
@@ -118,11 +119,18 @@ test("case 3: unreadable data.json with a good backup restores the backup and ke
   assert.equal(h.files.get(kept[0]), TORN, "the exact damaged bytes are kept");
   assert.ok(Notice.messages.some((m) => /could not be parsed, so the automatic same-device backup was restored/.test(m)));
   assert.ok(!Notice.messages.some((m) => /missing/.test(m)));
+  assert.equal(h.primarySaves.length, 1, "data.json is restored exactly once");
+  const onDisk = JSON.parse(h.files.get(PRIMARY) ?? "null") as PluginStore;
+  assert.equal(onDisk.bases[0]?.data.settings.workspaceName, "Recovered organization");
+  assert.deepEqual(onDisk, JSON.parse(h.files.get(BACKUP) ?? "null"), "data.json now equals the backup");
+  const copyWrite = h.writes.findIndex((w) => w.startsWith(`${DIR}/data.json.corrupt-`));
+  const saveWrite = h.writes.indexOf(`save:${PRIMARY}`);
+  assert.ok(copyWrite >= 0 && saveWrite > copyWrite, "the dated copy exists before data.json is rewritten");
 });
 
 test("case 4: unreadable data.json with no backup goes read-only, leaves the file, keeps one dated copy", async () => {
   const h = harness({ [PRIMARY]: TORN });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.sourceWasMissing, false);
   assert.equal(result.compatible, false);
   assert.equal(h.plugin.isDataReadOnly(), true);
@@ -139,19 +147,19 @@ test("case 4: unreadable data.json with no backup goes read-only, leaves the fil
 
 test("case 4b: a second start with the same damaged file makes no second copy", async () => {
   const h = harness({ [PRIMARY]: TORN });
-  await h.plugin.loadPluginData(false);
+  await h.plugin.loadPluginData();
   assert.equal(copies(h, "data.json.corrupt-").length, 1);
   const again = harness({});
   again.files.clear();
   for (const [k, v] of h.files) again.files.set(k, v);
-  const result = await again.plugin.loadPluginData(false);
+  const result = await again.plugin.loadPluginData();
   assert.equal(result.compatible, false);
   assert.equal(copies(again, "data.json.corrupt-").length, 1, "the identical copy is reused");
 });
 
 test("case 4c: a backup that is itself unreadable also gives read-only, backup untouched", async () => {
   const h = harness({ [PRIMARY]: TORN, [BACKUP]: '{"version":' });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.compatible, false);
   assert.equal(h.files.get(BACKUP), '{"version":');
   assert.equal(h.files.get(PRIMARY), TORN);
@@ -161,7 +169,7 @@ test("case 4c: a backup that is itself unreadable also gives read-only, backup u
 test("case 5: undefined once but the second read works: the readable file loads, nothing is copied or restored", async () => {
   const good = storeText("Readable primary", "vault-busy");
   const h = harness({ [PRIMARY]: good }, { firstLoadUndefinedOnly: true });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.sourceWasMissing, false);
   assert.equal(h.plugin.data.settings.workspaceName, "Readable primary");
   assert.equal(copies(h, "data.json.corrupt-").length, 0);
@@ -172,26 +180,30 @@ test("case 5: undefined once but the second read works: the readable file loads,
 test("case 5b: a busy file is never replaced by an older backup", async () => {
   const good = storeText("Readable primary", "vault-busy2");
   const h = harness({ [PRIMARY]: good, [BACKUP]: storeText("Older backup", "vault-busy2") }, { firstLoadUndefinedOnly: true });
-  await h.plugin.loadPluginData(false);
+  const backupBefore = h.files.get(BACKUP);
+  await h.plugin.loadPluginData();
   assert.equal(h.plugin.data.settings.workspaceName, "Readable primary");
   assert.equal(h.files.get(PRIMARY), good);
+  assert.equal(h.files.get(BACKUP), backupBefore);
   assert.deepEqual(h.primarySaves, []);
 });
 
 test("case 6: the dated copy cannot be made: with a backup it opens read-only and writes nothing", async () => {
-  const h = harness({ [PRIMARY]: TORN, [BACKUP]: storeText("Backup shown read-only") }, { failCorruptWrites: true });
-  const result = await h.plugin.loadPluginData(false);
+  const backupText = storeText("Backup shown read-only");
+  const h = harness({ [PRIMARY]: TORN, [BACKUP]: backupText }, { failCorruptWrites: true });
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.sourceWasMissing, false);
   assert.equal(result.compatible, false);
   assert.equal(h.plugin.data.settings.workspaceName, "Backup shown read-only");
   assert.equal(h.files.get(PRIMARY), TORN);
+  assert.equal(h.files.get(BACKUP), backupText);
   assert.deepEqual(h.primarySaves, []);
   assert.ok(!Notice.messages.some((m) => /missing/.test(m)));
 });
 
 test("case 6b: the dated copy cannot be made and there is no backup: read-only, no copy, not missing", async () => {
   const h = harness({ [PRIMARY]: TORN }, { failCorruptWrites: true });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.sourceWasMissing, false);
   assert.equal(result.compatible, false);
   assert.equal(copies(h, "data.json.corrupt-").length, 0);
@@ -204,7 +216,7 @@ test("case 7: readable newer data still fails read-only and is not rewritten", a
   asRawVersionDraft(future).version = STORE_VERSION + 1;
   const text = JSON.stringify(future);
   const h = harness({ [PRIMARY]: text });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.compatible, false);
   assert.match(h.plugin.dataCompatibilityWarning, /newer than this build/i);
   assert.equal(h.files.get(PRIMARY), text);
@@ -216,7 +228,7 @@ test("case 8: damaged data.json with a backup from a newer build stays read-only
   asRawVersionDraft(future).version = STORE_VERSION + 1;
   const backupText = JSON.stringify(future);
   const h = harness({ [PRIMARY]: TORN, [BACKUP]: backupText });
-  const result = await h.plugin.loadPluginData(false);
+  const result = await h.plugin.loadPluginData();
   assert.equal(result.compatible, false);
   assert.equal(result.sourceWasMissing, false);
   assert.equal(h.plugin.isDataReadOnly(), true);
@@ -239,7 +251,7 @@ test("an existing data.json.corrupt-* with the same name is not overwritten", as
   }
   globalThis.Date = FixedDate as unknown as DateConstructor;
   try {
-    await h.plugin.loadPluginData(false);
+    await h.plugin.loadPluginData();
   } finally {
     globalThis.Date = realDate;
   }
@@ -247,4 +259,45 @@ test("an existing data.json.corrupt-* with the same name is not overwritten", as
   const others = copies(h, "data.json.corrupt-").filter((path) => path !== taken);
   assert.equal(others.length, 1);
   assert.equal(h.files.get(others[0]), TORN);
+});
+
+test("external capture path is unchanged: undefined from loadData while data.json exists makes no dated copy and adopts no backup", async () => {
+  const live = storeText("Live primary", "vault-ext");
+  const h = harness({ [PRIMARY]: live, [BACKUP]: storeText("Older backup", "vault-ext") });
+  await h.plugin.loadPluginData();
+  assert.equal(h.plugin.data.settings.workspaceName, "Live primary");
+  (h.plugin as unknown as { loadData: () => Promise<unknown> }).loadData = async () => undefined;
+  await h.plugin.onExternalSettingsChange();
+  assert.equal(copies(h, "data.json.corrupt-").length, 0, "no dated copy on the capture path");
+  assert.equal(h.plugin.data.settings.workspaceName, "Live primary", "the backup is not adopted");
+  assert.ok(!Notice.messages.some((m) => /automatic same-device backup was restored/.test(m)));
+});
+
+test("a 0-byte data.json (host gives undefined) with no backup goes read-only and is not called missing", async () => {
+  const h = harness({ [PRIMARY]: "" });
+  const result = await h.plugin.loadPluginData();
+  assert.equal(result.sourceWasMissing, false);
+  assert.equal(result.compatible, false);
+  assert.equal(h.plugin.isDataReadOnly(), true);
+  assert.equal(h.files.get(PRIMARY), "");
+  assert.deepEqual(h.primarySaves, []);
+  assert.ok(!Notice.messages.some((m) => /missing/.test(m)));
+  assert.equal(copies(h, "data.json.corrupt-").length, 1, "one dated copy (empty text) is kept");
+});
+
+test("adapter.exists throwing for data.json goes read-only, never missing, and writes nothing", async () => {
+  const h = harness({ [PRIMARY]: TORN });
+  const adapter = (h.plugin as unknown as { app: { vault: { adapter: { exists: (p: string) => Promise<boolean> } } } }).app.vault.adapter;
+  const original = adapter.exists;
+  adapter.exists = async (path: string) => {
+    if (path === PRIMARY) throw new Error("EIO");
+    return original(path);
+  };
+  const result = await h.plugin.loadPluginData();
+  assert.equal(result.sourceWasMissing, false);
+  assert.equal(result.compatible, false);
+  assert.equal(h.plugin.isDataReadOnly(), true);
+  assert.deepEqual(h.writes, []);
+  assert.equal(h.files.get(PRIMARY), TORN);
+  assert.ok(!Notice.messages.some((m) => /missing/.test(m)));
 });
