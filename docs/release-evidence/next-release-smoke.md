@@ -1,6 +1,21 @@
-# 0.27.2 device and Sync smoke record
+# 0.27.3 device and Sync smoke record
 
-Active candidate: 0.27.2 Settings saving. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.2-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+Active candidate: 0.27.3 Note opening and damaged data file. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.3-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+
+| Flow | Pass criteria | Physical result |
+| --- | --- | --- |
+| Opened note in front | A note opened from a Command Center window comes to the front with New tab and Current tab opening. | Unexecuted |
+| Damaged data file with backup | At start-up the automatic backup is restored and the damaged file is kept as a dated copy. | Unexecuted |
+| Damaged data file without backup | The plugin stays read-only with a message and keeps a dated copy; nothing is overwritten. | Unexecuted |
+| Native input | Keyboard, VoiceOver, large text, safe areas and orientation keep the opened note and recovery message usable. | Unexecuted |
+| Two-device Sync | A restore from the automatic backup settles safely; unsupported data remains read-only. | Unexecuted |
+| Update news | 0.27.2 upgrade displays 0.27.3 highlights once with its exact release link. | Unexecuted |
+
+The Mac-app checks named in the release evidence used a synthetic vault on desktop Obsidian; they and the automated gates do not execute these physical rows.
+
+## Historical 0.27.2 device and Sync smoke record
+
+Historical candidate: 0.27.2 Settings saving. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.2-iphone.md). This is not a physical-device Pass. No historical approval is reused.
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |
