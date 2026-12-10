@@ -8,7 +8,7 @@
 
 ### Damaged data file
 
-- If the plugin's data file (`data.json`) is damaged and cannot be read, the plugin no longer starts empty. At start-up it restores its automatic backup from the same device, or, when there is no usable backup, stays read-only with a message. The damaged file is always kept as a dated copy and is never overwritten.
+- If the plugin's data file (`data.json`) is damaged and cannot be read, the plugin no longer treats it as missing and starts a fresh setup over it. At start-up it restores its automatic backup from the same device, or, when there is no usable backup, stays read-only with a message. The damaged file is first kept as a dated copy, and that copy is never overwritten. If the copy cannot be made, nothing is restored and the plugin stays read-only.
 - A data file that is truly missing is handled as before. A damaged file that arrives through Sync while the plugin is running is not covered by this change.
 
 ### Maintenance
