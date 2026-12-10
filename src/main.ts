@@ -3246,12 +3246,20 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     try {
       if (capturedRead && "error" in capturedRead) throw capturedRead.error;
       loaded = capturedRead ? capturedRead.value : await this.loadData() as unknown;
+      // The host returns undefined, with no error, for a data.json it cannot parse; null means missing.
+      if (loaded === undefined && capturedRead === undefined && this.manifest.dir
+        && await this.app.vault.adapter.exists(normalizePath(`${this.manifest.dir}/data.json`))) throw new Error("the file is unreadable");
     } catch (error) {
       // Every store save writes a parseable twin first, so a data.json torn by
       // a crash mid-write can be recovered without losing any base. External
       // captures never adopt this device's backup; only the startup read does.
       const recovered = capturedRead === undefined ? await this.readStoreBackup() : null;
-      if (recovered === null) {
+      // The recovery writeback below replaces data.json; keep the unreadable
+      // original as a forensic copy first so manual repair stays possible.
+      const inspection: CorruptPrimaryInspection = recovered !== null || capturedRead === undefined
+        ? await this.preserveCorruptStoreFile()
+        : { kind: "failed" };
+      if (recovered === null && inspection.kind !== "readable-replacement") {
         // A syntactically invalid data.json must not stop the plugin from loading.
         // Start from defaults and refuse to save so the original file survives.
         this.useActiveData(cloneJsonValue(DEFAULT_DATA));
@@ -3260,9 +3268,6 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         new Notice(this.dataCompatibilityWarning, 10000);
         return { recognizedStore: false, hasVaultId: false, identityNeedsWriteback: false, structuralRepairNeedsWriteback: false, remediationNeedsWriteback: false, sourceWasMissing: false, sourceVersion: 0, compatible: false };
       }
-      // The recovery writeback below replaces data.json; keep the unreadable
-      // original as a forensic copy first so manual repair stays possible.
-      const inspection = await this.preserveCorruptStoreFile();
       if (inspection.kind === "readable-replacement") {
         // Sync can replace a torn file after loadData rejects but before backup
         // recovery begins. The newly readable primary is authoritative; never
@@ -3933,8 +3938,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         // This is still the unreadable primary. Preserve these exact bytes and
         // retain them as the compare token for the queued recovery write.
       }
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      await adapter.write(normalizePath(`${dir}/data.json.corrupt-${stamp}`), raw);
+      await this.keepExactBackupCopy(raw, "data.json.corrupt-");
       return { kind: "preserved", guard: { path: source, expectedRaw: raw } };
     } catch (error) {
       console.error("Knowledge Base Command Center could not preserve the unreadable data.json", error);
@@ -3995,11 +3999,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   }
 
   /** An existing data.json.bak-kept-* file (newest 50 names) whose bytes equal `raw`, or null. */
-  private async findKeptBackupCopy(raw: string): Promise<string | null> {
+  private async findKeptBackupCopy(raw: string, prefix: string): Promise<string | null> {
     const adapter = this.app.vault.adapter;
     const listed = await adapter.list(normalizePath(`${this.manifest.dir}`));
     const candidates = listed.files
-      .filter((path) => path.slice(path.lastIndexOf("/") + 1).startsWith("data.json.bak-kept-"))
+      .filter((path) => path.slice(path.lastIndexOf("/") + 1).startsWith(prefix))
       .sort()
       .slice(-50);
     const rawBytes = new TextEncoder().encode(raw).length;
@@ -4024,15 +4028,15 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
    * identical one, else write a new one (never overwriting) and verify it by
    * reading it back. Throws if preservation cannot be established.
    */
-  private async keepExactBackupCopy(raw: string): Promise<{ path: string; created: boolean }> {
-    const existing = await this.findKeptBackupCopy(raw);
+  private async keepExactBackupCopy(raw: string, prefix = "data.json.bak-kept-"): Promise<{ path: string; created: boolean }> {
+    const existing = await this.findKeptBackupCopy(raw, prefix);
     if (existing) return { path: existing, created: false };
     const adapter = this.app.vault.adapter;
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    let keptPath = normalizePath(`${this.manifest.dir}/data.json.bak-kept-${stamp}`);
+    let keptPath = normalizePath(`${this.manifest.dir}/${prefix}${stamp}`);
     for (let n = 2; await adapter.exists(keptPath); n += 1) {
       if (n > 1000) throw new Error("no unused kept-backup file name was available");
-      keptPath = normalizePath(`${this.manifest.dir}/data.json.bak-kept-${stamp}-${n}`);
+      keptPath = normalizePath(`${this.manifest.dir}/${prefix}${stamp}-${n}`);
     }
     await adapter.write(keptPath, raw);
     if (await adapter.read(keptPath) !== raw) throw new Error("the kept copy could not be verified");
