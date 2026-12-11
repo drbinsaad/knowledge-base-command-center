@@ -322,10 +322,13 @@ test("WF07 I4 a narrow desktop pane is not a modal dialog and lets Tab leave the
   await expect(inspector).toHaveAttribute("role", "complementary");
   await expect(inspector).not.toHaveAttribute("aria-modal", /.*/u);
   await page.evaluate(() => {
+    const outside = document.body.createEl("input");
+    outside.id = "wf07-i4-after";
     const items = Array.from(document.querySelectorAll<HTMLElement>(".ent-cc-inspector button, .ent-cc-inspector summary")).filter((element) => element.offsetParent !== null);
     items[items.length - 1].focus();
   });
   await page.keyboard.press("Tab");
+  await expect(page.locator("#wf07-i4-after")).toBeFocused();
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest(".ent-cc-inspector")))).toBe(false);
 });
 
