@@ -24,8 +24,8 @@
 ### Imports and settings
 
 - Both import windows can no longer be closed while an action is still running, so you always see the result and the Undo summary.
-- When KBCC cannot move an unused new note to the trash, it now says the note was kept instead of "moved to trash".
-- Text typed in a KBCC settings box is saved when Obsidian goes to the background. When Obsidian quits, it waits for this save for at most 3 seconds. A quit during start-up, before the layout is ready, is not covered.
+- When a new note cannot be filed in its Library and Obsidian does not move it to the trash, KBCC now says the note was kept instead of "moved to trash". Known limit, as before this release: when Obsidian is set to delete files permanently instead of using a trash, the message still says "moved to trash".
+- Text typed in a KBCC settings box is saved when Obsidian goes to the background. When Obsidian quits, it waits for this save for at most 3 seconds; if a long save is already running, those 3 seconds can end before the text is written. A quit during start-up, before the layout is ready, is not covered.
 
 ### Maintenance
 
