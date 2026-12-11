@@ -1254,6 +1254,20 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         this.registerEvent(this.app.workspace.on("file-open", () => this.scheduleNoteOrganizerIndicatorSync()));
         this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.scheduleNoteOrganizerIndicatorSync()));
         this.registerEvent(this.app.workspace.on("layout-change", () => this.scheduleNoteOrganizerIndicatorSync()));
+        // T27: Obsidian quits without onunload and may suspend a hidden phone
+        // app, so save a typed Settings draft now. At quit, Obsidian waits for
+        // running saves, at most 3 s.
+        this.registerEvent(this.app.workspace.on("quit", (tasks) => {
+          this.settingsTab?.flushTextDraftBeforeUnload();
+          const barrier = this.appWriteBarrier;
+          tasks.addPromise(Promise.race([
+            Promise.all([this.saveQueue, barrier?.tail, barrier?.logicalTail]),
+            new Promise((resolve) => window.setTimeout(resolve, 3000)),
+          ]));
+        }));
+        this.registerDomEvent(document, "visibilitychange", () => {
+          if (document.hidden) this.settingsTab?.flushTextDraftBeforeUnload();
+        });
       }
       // File events that precede listener ownership are repaired immediately;
       // the metadata `resolved` fence above repeats this after final discovery.
