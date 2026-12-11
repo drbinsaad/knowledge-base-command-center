@@ -6695,9 +6695,37 @@
 }
 
 /* Mobile-only chrome shares the browse scroll surface. */
+.is-phone .workspace-leaf-content .view-content.ent-cc-view {
+  padding: 0;
+}
+
+.is-mobile .ent-cc-view .ent-cc-shell.is-inspector-route .ent-cc-inspector-body {
+  padding-block-end: max(16px, var(--view-bottom-spacing, calc(112px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))));
+}
+
+.is-mobile .ent-cc-view.is-pane-narrow .ent-cc-curriculum-row.is-leaf:not(.has-touch-drag-handle) {
+  grid-template-columns: minmax(0, 1fr) max-content 44px;
+}
+
+.is-mobile .ent-cc-view.is-pane-narrow .is-leaf:not(.has-touch-drag-handle) .ent-cc-disclosure-spacer {
+  display: none;
+}
+
+.is-mobile .ent-cc-view.is-pane-narrow .is-leaf:not(.has-touch-drag-handle) .ent-cc-subject-title {
+  grid-column: 1;
+}
+
+.is-mobile .ent-cc-view.is-pane-narrow .is-leaf:not(.has-touch-drag-handle) .ent-cc-row-badges {
+  grid-column: 2;
+}
+
+.is-mobile .ent-cc-view.is-pane-narrow .is-leaf:not(.has-touch-drag-handle) .ent-cc-row-more {
+  grid-column: 3;
+}
+
 .ent-cc-view .is-mobile-browse .ent-cc-workspace {
   scroll-padding-top: var(--ent-cc-toolbar-height, 104px);
-  padding-bottom: max(16px, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)))));
+  padding-block-end: max(16px, var(--view-bottom-spacing, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))));
   overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
 }

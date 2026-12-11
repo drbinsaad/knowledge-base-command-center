@@ -4573,6 +4573,7 @@ export class EntVaultCommandCenterView extends ItemView {
         this.renderTree();
       });
     } else {
+      row.addClass("is-leaf");
       row.createSpan({ cls: "ent-cc-disclosure ent-cc-disclosure-spacer" });
     }
     if (this.touchDrag && this.curriculumArrangeMode) {

@@ -28,7 +28,7 @@ const budgets = [
   // Touch-sized membership choices/actions and tablet wrapping add ~1.6 kB raw.
   // Compact disclosures, attachment rows and resizing add ~6 kB raw / 1 kB
   // gzip over 0.25.1 (162,088 / 22,375), including safe touch/focus states.
-  { file: "styles.css", raw: 170_000, gzip: 23_700 },
+  { file: "styles.css", raw: 175_000, gzip: 23_700 },
 ];
 
 for (const budget of budgets) {
