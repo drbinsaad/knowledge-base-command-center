@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Verify tag commit is reachable from main
+      - name: Verify tag commit equals the newest main commit
         run: |
           git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
           node scripts/verify-tag-ancestry.mjs
@@ -88,8 +88,35 @@ jobs:
             manifest.json
             styles.css
             SHA256SUMS.txt
+      - name: Verify the tag is still the newest main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha); then
+            echo "::error::Could not read the newest main commit for release tag commit $GITHUB_SHA."
+            exit 1
+          fi
+          if [[ -z "$main_sha" ]]; then
+            echo "::error::GitHub returned an empty main commit SHA for release tag commit $GITHUB_SHA."
+            exit 1
+          fi
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Release tag points to $GITHUB_SHA, but the newest main commit is $main_sha."
+            exit 1
+          fi
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css SHA256SUMS.txt --verify-tag --title "Knowledge Base Command Center $GITHUB_REF_NAME" --notes-file release-notes.md
+        run: |
+          if ! draft_ids=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == true and .tag_name == env.GITHUB_REF_NAME) | .id'); then
+            echo "::error::Could not check for draft releases for tag $GITHUB_REF_NAME."
+            exit 1
+          fi
+          if [[ -n "$draft_ids" ]]; then
+            echo "::error::Delete the leftover draft release for tag $GITHUB_REF_NAME before re-running this workflow."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css SHA256SUMS.txt --draft --verify-tag --title "Knowledge Base Command Center $GITHUB_REF_NAME" --notes-file release-notes.md
+          gh release edit "$GITHUB_REF_NAME" --draft=false
