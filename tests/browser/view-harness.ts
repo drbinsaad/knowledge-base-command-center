@@ -769,8 +769,9 @@ const harness = {
         if (options.holdSave) await new Promise<void>((resolve) => { releaseSettingsSave = resolve; });
       },
       refreshViews: async () => undefined,
+      newTabButtons: { enabled: false, setEnabled: () => undefined },
     };
-    settingsContainer = document.body.createEl("main", { attr: { "aria-label": "Settings test host" } });
+    settingsContainer =document.body.createEl("main", { attr: { "aria-label": "Settings test host" } });
     Object.assign(settingsContainer.style, { height: "100%", overflow: "auto", padding: "20px" });
     view.contentEl.remove();
     settingsTab = new EntCommandCenterSettingsTab(app as never, settingsHost as never);

@@ -28,6 +28,7 @@ import {
 import { ConfirmModal, createOpenedBaseGuard, DEFAULT_NOTE_FOLDER_DESCRIPTION, StringPickerModal, TextPromptModal, VaultFilePickerModal } from "./modals";
 
 interface SettingsHost extends Plugin {
+  newTabButtons: EntVaultCommandCenterPlugin["newTabButtons"];
   data: PluginData;
   savePluginData(options?: { finishAfterUnload?: boolean }): Promise<void>;
   saveCompensatingRollback(): Promise<void>;
@@ -1195,6 +1196,9 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
               await this.save();
             }));
           }, ["page preview"]),
+          renderSetting("New tab buttons", "Add Knowledge base and Quick entry buttons to Obsidian's New tab page on this device. If Obsidian changes that page, no buttons are added.", (row) => {
+            row.addToggle((toggle) => toggle.setValue(this.host.newTabButtons.enabled).onChange((value) => this.host.newTabButtons.setEnabled(value)));
+          }, ["new tab", "empty tab", "start page"]),
           renderSetting("Open notes", "Choose where records open. Last note tab reuses the last note tab, not the KBCC tab.", (row) => {
             row.addDropdown((dropdown) => dropdown
               .addOptions({ "new-tab": "New tab (recommended)", "same-tab": "Last note tab", split: "Vertical split" })
