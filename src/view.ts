@@ -798,6 +798,8 @@ export class EntVaultCommandCenterView extends ItemView {
   private loadedBaseId = "";
   private loadedDataEpoch = 0;
   private staleViewNoticeShown = false;
+  private compactClickGuardCleanup: (() => void) | null = null;
+  private compactClickGuardUntil = 0;
   private indexProvenanceCache: WeakMap<object, IndexMembershipProvenanceData> | null = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly plugin: EntVaultCommandCenterPlugin) {
@@ -830,6 +832,9 @@ export class EntVaultCommandCenterView extends ItemView {
 
   async onClose(): Promise<void> {
     this.viewClosed = true;
+    this.compactClickGuardCleanup?.();
+    this.compactClickGuardCleanup = null;
+    this.compactClickGuardUntil = 0;
     this.disposeWorkspaceResize();
     this.destroyTouchDrag();
     this.clearSearchPointerInteraction();
@@ -1660,8 +1665,8 @@ export class EntVaultCommandCenterView extends ItemView {
         }
         if (!notice) return;
         new Notice(notice);
-        if (value.addToCollection && destination.kind !== "collection") this.openCollectionPicker(file.path);
-        await this.openCreatedNote(file);
+        if (value.addToCollection && destination.kind !== "collection") this.openCollectionPicker(file.path, undefined, false, () => this.openCreatedNote(file));
+        else await this.openCreatedNote(file);
       },
     }).open();
   }
@@ -2654,8 +2659,8 @@ export class EntVaultCommandCenterView extends ItemView {
               await this.rescueUnfiledCreatedNote(file, ownsBase);
               if (!ownsBase()) throw new Error("The active knowledge base changed; verify the saved note's placement.");
               new Notice(`${settings.itemSingular[0]?.toUpperCase() ?? "N"}${settings.itemSingular.slice(1)} created at ${file.path}, which is outside every visible area, so it was added to ${settings.indexLabel} to stay findable.`, 10000);
-              if (value.addToCollection) this.openCollectionPicker(file.path);
-              await this.openCreatedNote(file);
+              if (value.addToCollection) this.openCollectionPicker(file.path, undefined, false, () => this.openCreatedNote(file));
+              else await this.openCreatedNote(file);
               return;
             }
           }
@@ -2667,8 +2672,8 @@ export class EntVaultCommandCenterView extends ItemView {
         new Notice(completionMessage ?? (onCreated
           ? `${settings.itemSingular[0]?.toUpperCase() ?? "N"}${settings.itemSingular.slice(1)} created and linked to the imported subject.`
           : `${settings.itemSingular[0]?.toUpperCase() ?? "N"}${settings.itemSingular.slice(1)} created${indexAfterCreate && !clinicalMode ? ` and added to ${settings.indexLabel}` : ""}. Existing notes were not changed.`));
-        if (value.addToCollection) this.openCollectionPicker(file.path);
-        await this.openCreatedNote(file);
+        if (value.addToCollection) this.openCollectionPicker(file.path, undefined, false, () => this.openCreatedNote(file));
+        else await this.openCreatedNote(file);
       },
     }).open();
   }
@@ -3588,6 +3593,10 @@ export class EntVaultCommandCenterView extends ItemView {
   private collectionSearchLabel(): string {
     const collection = this.plugin.data.collections.find((heading) => heading.id === this.searchCollectionId);
     return collection ? `Collection: ${collection.title}` : "Collection unavailable";
+  }
+
+  async openMainTab(tab: "inbox" | "curriculum"): Promise<void> {
+    await this.changeTab(tab, true);
   }
 
   async openLibrary(libraryId: string): Promise<void> {
@@ -4592,9 +4601,9 @@ export class EntVaultCommandCenterView extends ItemView {
       },
     });
     if (selected) title.setAttribute("aria-current", "true");
-    title.addEventListener("click", () => {
+    title.addEventListener("click", (event) => {
       if (record.isPlaceholder) this.openPlaceholderActions(record);
-      else this.selectRecord(record.path);
+      else this.selectRecord(record.path, event);
     });
     title.addEventListener("keydown", (event) => {
       if (!shouldHandleRowShortcut(true, event.key) && event.key !== " ") return;
@@ -5137,10 +5146,10 @@ export class EntVaultCommandCenterView extends ItemView {
       cls: `ent-cc-row ent-cc-subject-row ent-cc-level-${level} ${cardProfile ? "ent-cc-library-card" : ""} ${record.isPlaceholder ? "ent-cc-placeholder-row" : ""} ${selected ? "is-selected" : ""}`,
       attr: { "data-record-path": record.path, "data-source-active": String(sourceIsActive) },
     });
-    const activateRecord = (): void => {
-      if (source && !sourceIsActive) this.run(() => this.activateSearchResult(source, record, record.isPlaceholder ? "placeholder" : "select"));
+    const activateRecord = (event?: MouseEvent): void => {
+      if (source && !sourceIsActive) this.run(() => this.activateSearchResult(source, record, record.isPlaceholder ? "placeholder" : "select", event));
       else if (record.isPlaceholder) this.openPlaceholderActions(record);
-      else this.selectRecord(record.path);
+      else this.selectRecord(record.path, event);
     };
     const handleRecordKeydown = (event: KeyboardEvent): void => {
       if (!shouldHandleRowShortcut(true, event.key) && event.key !== " ") return;
@@ -5274,6 +5283,7 @@ export class EntVaultCommandCenterView extends ItemView {
     source: KnowledgeBaseSearchSource,
     searchedRecord: VaultRecord,
     action: "select" | "open" | "placeholder" | "collection" | "pin",
+    event?: MouseEvent,
   ): Promise<void> {
     const query = this.query;
     const filters = this.currentSearchFilters();
@@ -5306,7 +5316,7 @@ export class EntVaultCommandCenterView extends ItemView {
       await this.togglePin(record.path);
       return;
     }
-    this.selectRecord(record.path);
+    this.selectRecord(record.path, event);
   }
 
   private showCrossBaseRecordMenu(event: MouseEvent, source: KnowledgeBaseSearchSource, record: VaultRecord): void {
@@ -5454,12 +5464,32 @@ export class EntVaultCommandCenterView extends ItemView {
     this.paneResizeWindow = null;
   }
 
-  private selectRecord(path: string): void {
+  private guardCompactTitleClicks(): void {
+    this.compactClickGuardUntil = Date.now() + 500;
+    if (this.compactClickGuardCleanup) return;
+    const root = this.contentEl;
+    const ignorePointer = (event: MouseEvent): void => {
+      if (!this.isCompactInspectorLayout() || Date.now() >= this.compactClickGuardUntil) return;
+      // A new single click or keyboard activation ends the guard: only the rest of the double-click is dropped.
+      if (event.detail < 2) { this.compactClickGuardUntil = 0; return; }
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    root.addEventListener("click", ignorePointer, true);
+    root.addEventListener("dblclick", ignorePointer, true);
+    this.compactClickGuardCleanup = () => {
+      root.removeEventListener("click", ignorePointer, true);
+      root.removeEventListener("dblclick", ignorePointer, true);
+    };
+  }
+
+  private selectRecord(path: string, event?: MouseEvent): void {
     if (!this.guardLoadedBase()) return;
     this.plugin.data.selectedPath = path;
     this.inspectorSelectedByUser = true;
     const compact = this.isCompactInspectorLayout();
     if (compact) {
+      if (event && event.detail > 0 && !this.mobileInspectorOpen) this.guardCompactTitleClicks();
       this.mobileTreeScrollTop = this.workspaceEl?.scrollTop ?? 0;
       this.mobileInspectorScrollTop = 0;
       this.mobileInspectorOpen = true;
@@ -6275,22 +6305,46 @@ export class EntVaultCommandCenterView extends ItemView {
     }).open();
   }
 
-  private promptNewCollection(addPath?: string | string[], source?: Membership): void {
+  private promptNewCollection(addPath?: string | string[], source?: Membership, onDone?: () => void | Promise<void>): void {
     const ownsBase = this.createOpenedBaseGuard();
-    new TextPromptModal(this.app, {
+    let saving = false;
+    let finished = false;
+    const finish = async (): Promise<void> => {
+      if (finished) return;
+      finished = true;
+      await onDone?.();
+    };
+    const modal = new TextPromptModal(this.app, {
       title: "New collection",
       placeholder: "e.g. Airway board review",
       submitLabel: "Create collection",
       onSubmit: async (title) => {
-        if (!ownsBase()) return;
-        await this.plugin.mutate(`Create collection “${title}”`, () => {
-          this.plugin.data.activeTab = "collections";
-          const paths = typeof addPath === "string" ? [addPath] : addPath ?? [];
-          this.plugin.data.collections.push({ id: makeId("collection"), title, collapsed: false, subjects: [...new Set(paths)], subheadings: [] });
-          if (source) for (const path of paths) this.removeMembership(path, source);
-        }, { requireUndo: true });
+        saving = true;
+        try {
+          if (!ownsBase()) return;
+          await this.plugin.mutate(`Create collection “${title}”`, () => {
+            this.plugin.data.activeTab = "collections";
+            const paths = typeof addPath === "string" ? [addPath] : addPath ?? [];
+            this.plugin.data.collections.push({ id: makeId("collection"), title, collapsed: false, subjects: [...new Set(paths)], subheadings: [] });
+            if (source) for (const path of paths) this.removeMembership(path, source);
+          }, { requireUndo: true });
+        } finally {
+          saving = false;
+          if (onDone) {
+            modal.close();
+            await finish();
+          }
+        }
       },
-    }).open();
+    });
+    if (onDone) {
+      const onClose = modal.onClose?.bind(modal);
+      modal.onClose = () => {
+        onClose?.();
+        if (!saving) void finish();
+      };
+    }
+    modal.open();
   }
 
   private promptNewSubheading(heading: LayoutHeading, parent: LayoutNode = heading): void {
@@ -6763,34 +6817,55 @@ export class EntVaultCommandCenterView extends ItemView {
     });
   }
 
-  private openCollectionPicker(path: string, source?: Membership, move = false): void {
-    if (!this.guardLoadedBase()) return;
+  private openCollectionPicker(path: string, source?: Membership, move = false, onDone?: () => void | Promise<void>): void {
+    if (!this.guardLoadedBase()) { void onDone?.(); return; }
     const ownsBase = this.createOpenedBaseGuard();
     const targets = collectionTargets(this.plugin.data.collections);
     if (targets.length === 0) {
-      this.promptNewCollection(path, move ? source : undefined);
+      this.promptNewCollection(path, move ? source : undefined, onDone);
       return;
     }
-    new CollectionPickerModal(this.app, targets, move ? "Move" : "Add", async (target) => {
-      if (!ownsBase()) return;
-      let placed = false;
-      await this.plugin.mutate(`${move ? "Move" : "Add"} record in collection`, () => {
-        // Resolve the target before touching the source: removing first and
-        // then failing to add would drop the membership entirely.
-        placed = this.addMembership(path, target);
-        if (!placed || !move || !source) return;
-        const samePlace = source.headingId === target.headingId && source.subheadingId === target.subheadingId;
-        if (!samePlace) this.removeMembership(path, source);
-      }, { requireUndo: true });
-      if (!ownsBase()) return;
-      if (!placed) {
-        new Notice("That collection destination no longer exists. Reopen the picker and choose again.");
-        return;
-      }
-      new Notice(`${move ? "Moved" : "Added"} in My Collections. The source note stayed in place.`);
+    let handled = false;
+    let finished = false;
+    const finish = async (): Promise<void> => {
+      if (finished) return;
+      finished = true;
+      await onDone?.();
+    };
+    const modal = new CollectionPickerModal(this.app, targets, move ? "Move" : "Add", async (target) => {
+      handled = true;
+      try {
+        if (!ownsBase()) return;
+        let placed = false;
+        await this.plugin.mutate(`${move ? "Move" : "Add"} record in collection`, () => {
+          // Resolve the target before touching the source: removing first and
+          // then failing to add would drop the membership entirely.
+          placed = this.addMembership(path, target);
+          if (!placed || !move || !source) return;
+          const samePlace = source.headingId === target.headingId && source.subheadingId === target.subheadingId;
+          if (!samePlace) this.removeMembership(path, source);
+        }, { requireUndo: true });
+        if (!ownsBase()) return;
+        if (!placed) {
+          new Notice("That collection destination no longer exists. Reopen the picker and choose again.");
+          return;
+        }
+        new Notice(`${move ? "Moved" : "Added"} in My Collections. The source note stayed in place.`);
+      } finally { await finish(); }
     }, "collection", () => {
-      if (ownsBase()) this.promptNewCollection(path, move ? source : undefined);
-    }).open();
+      handled = true;
+      if (ownsBase()) this.promptNewCollection(path, move ? source : undefined, onDone ? finish : undefined);
+      else void finish();
+    });
+    if (onDone) {
+      const onClose = modal.onClose?.bind(modal);
+      modal.onClose = () => {
+        onClose?.();
+        // Obsidian closes a suggest modal before calling its choice handler.
+        queueMicrotask(() => { if (!handled) void finish(); });
+      };
+    }
+    modal.open();
   }
 
   /**

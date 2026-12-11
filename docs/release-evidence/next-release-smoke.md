@@ -4,7 +4,7 @@ Active candidate: 0.27.3 Note opening and damaged data file. Physical iPhone/iPa
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |
-| Opened note in front | A note opened from a Command Center window comes to the front with New tab and Current tab opening. | Unexecuted |
+| Opened note in front | A note opened from a Command Center window comes to the front with New tab and Last note tab opening. | Unexecuted |
 | Damaged data file with backup | At start-up the automatic backup is restored and the damaged file is kept as a dated copy. | Unexecuted |
 | Damaged data file without backup | The plugin stays read-only with a message and keeps a dated copy; nothing is overwritten. | Unexecuted |
 | Native input | Keyboard, VoiceOver, large text, safe areas and orientation keep the opened note and recovery message usable. | Unexecuted |

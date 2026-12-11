@@ -1193,9 +1193,9 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
               await this.save();
             }));
           }, ["page preview"]),
-          renderSetting("Open notes", "Choose where records open so the command center can remain available.", (row) => {
+          renderSetting("Open notes", "Choose where records open. Last note tab reuses the last note tab, not the KBCC tab.", (row) => {
             row.addDropdown((dropdown) => dropdown
-              .addOptions({ "new-tab": "New tab (recommended)", "same-tab": "Current tab", split: "Vertical split" })
+              .addOptions({ "new-tab": "New tab (recommended)", "same-tab": "Last note tab", split: "Vertical split" })
               .setValue(settings.openNoteBehavior)
               .setDisabled(readOnly)
               .onChange(async (value) => {
@@ -1203,7 +1203,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
                 settings.openNoteBehavior = value as OpenNoteBehavior;
                 await this.save(false);
               }));
-          }, ["new tab", "same tab", "split"]),
+          }, ["new tab", "same tab", "split", "last note tab"]),
         ],
       },
       {

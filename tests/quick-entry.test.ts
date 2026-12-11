@@ -7,6 +7,7 @@ import type { CatalogPlacementTarget } from "../src/main.ts";
 import {
   ATTACHMENT_PROTOCOL_ACTIONS,
   createQuickEntryCommands,
+  MAIN_PAGE_PROTOCOL_ACTIONS,
   privacySafeFixedActionRequest,
   privacySafeQuickEntryRequest,
   QUICK_APPEND_PROTOCOL_ACTIONS,
@@ -150,11 +151,13 @@ test("Quick Entry protocol is action-only and fails closed for every query field
     "kbcc-add-current-note",
     "kbcc-add-existing-note",
   ]);
+  assert.deepEqual(MAIN_PAGE_PROTOCOL_ACTIONS, ["kbcc-open"]);
   assert.deepEqual(ATTACHMENT_PROTOCOL_ACTIONS, ["kbcc-attach-current"]);
   for (const action of [
     ...QUICK_ENTRY_FOCUSED_PROTOCOL_ACTIONS,
     ...QUICK_APPEND_PROTOCOL_ACTIONS,
     ...ATTACHMENT_PROTOCOL_ACTIONS,
+    ...MAIN_PAGE_PROTOCOL_ACTIONS,
   ]) {
     assert.equal(privacySafeFixedActionRequest({ action }, action), true);
     assert.equal(privacySafeFixedActionRequest({ action, title: "private" }, action), false);
@@ -169,8 +172,8 @@ test("Quick Entry protocol is action-only and fails closed for every query field
   assert.match(mainSource, /if \(!privacySafeQuickEntryRequest\(parameters\)\.openHub\) return;/);
   assert.equal(
     mainSource.match(/if \(!privacySafeFixedActionRequest\(parameters, action\)\) return;/gu)?.length,
-    3,
-    "focused Quick Entry, Quick append, and Attach file protocol groups must each fail closed",
+    4,
+    "Main page, focused Quick Entry, Quick append, and Attach file protocol groups must each fail closed",
   );
   assert.match(mainSource, /runQuickEntryFocusedProtocolAction\(action, quickEntryHandlers\)/);
   assert.match(mainSource, /this\.openPrivacySafeAttachmentImportCurrentNote\(\)/);

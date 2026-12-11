@@ -69,7 +69,7 @@ import { EntCommandCenterSettingsTab } from "../src/settings.ts";
 import { QuickAppendModal } from "../src/follow-up-modal.ts";
 import { AttachmentImportModal } from "../src/attachment-modal.ts";
 import { AttachmentLinkInsertionError } from "../src/attachment.ts";
-import type { TAbstractFile } from "obsidian";
+import type { Command, TAbstractFile } from "obsidian";
 import { asRawPortableIndexDraft, asRawVersionDraft } from "./support/legacy-fixtures.ts";
 
 /** Typed capture slot: callbacks write `.value`, the test reads it back (a closure-assigned local is seen as null by the compiler). */
@@ -8531,6 +8531,80 @@ test("layout and metadata readiness repair linked Library records cached before 
   assert.deepEqual(scheduledRefreshes, [false, false], "the initial metadata fence reconciles only once");
 });
 
+test("main-page shortcuts preserve commands, show icons, and reject URL data", async (t) => {
+  for (const workspaceMode of ["generic", "ent-clinical"] as const) {
+    const { plugin } = pluginWithFiles({ settings: { workspaceMode, setupComplete: true } }, [], {});
+    const commands: Command[] = [];
+    const handlers = new Map<string, (parameters: Record<string, string>) => unknown>();
+    Object.assign(plugin.app.vault, { on: () => ({ unsubscribe: () => {} }) });
+    Object.assign(plugin.app.metadataCache, { on: () => ({ unsubscribe: () => {} }) });
+    Object.assign(plugin.app.workspace, { onLayoutReady: () => {}, getLeavesOfType: () => [] });
+    Object.assign(plugin, {
+      manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.27.3" },
+      addCommand: (command: Command) => { commands.push(command); return command; },
+      registerObsidianProtocolHandler: (action: string, handler: (parameters: Record<string, string>) => unknown) => {
+        handlers.set(action, handler);
+      },
+    });
+    await plugin.onload();
+    const existingIds = [
+      "open-workspace", "run-setup-again", "add-or-create",
+      "manage-knowledge-index", "organize-vault-notes", "organize-current-note",
+      "show-current-note-memberships", "undo-last-note-organizer-batch", "redo-last-note-organizer-batch",
+      "open-placeholder-resolution-queue", "resolve-next-imported-placeholder", "review-legacy-index-source",
+      "open-taxonomy-health", "open-sync-recovery-center", "open-whats-new",
+      "clear-device-local-data", "new-knowledge-base", "switch-knowledge-base",
+      "manage-knowledge-bases", "manage-libraries", "export-import-center",
+      "portfolio-transfer-center", "create-knowledge-note", "attach-file-to-current-note",
+      "undo-last-quick-append", "create-topic-proposal", "add-current-note-to-collection",
+      "promote-active-topic-proposal", "edit-active-canonical-placement", "create-canonical-topic-advanced",
+      "undo-personal-organization", "redo-personal-organization", "quick-entry",
+      "quick-create-subject", "quick-create-heading", "quick-create-subheading",
+      "quick-create-note", "quick-add-current-note", "quick-add-existing-note",
+      "quick-append-current-note", "quick-append-existing-note",
+    ];
+    await t.test(`${workspaceMode}: existing command IDs`, () => {
+      for (const id of existingIds) assert.ok(commands.some((command) => command.id === id), id);
+      for (const library of plugin.getLibraries()) {
+        assert.ok(commands.some((command) => command.id === `open-library-${library.id}`));
+      }
+    });
+    await t.test(`${workspaceMode}: every command has an icon`, () => {
+      assert.deepEqual(commands.filter((command) => typeof command.icon !== "string" || !command.icon.trim())
+        .map((command) => command.id), []);
+    });
+    const calls: string[] = [];
+    const fakeView = new Proxy({}, {
+      get: (_target, method) => method === "then" ? undefined : (...args: unknown[]) => {
+        calls.push(`${String(method)}:${args.join(",")}`);
+      },
+    });
+    Object.assign(plugin, { activateView: async () => { calls.push("activateView"); return fakeView; } });
+    for (const [id, tab] of [["open-inbox", "inbox"], ["open-index", "curriculum"]]) {
+      await t.test(`${workspaceMode}: ${id}`, async () => {
+        calls.length = 0;
+        const command = commands.find((entry) => entry.id === id);
+        assert.ok(command?.callback, `${id} must be registered`);
+        command.callback();
+        await Promise.resolve();
+        assert.deepEqual(calls, ["activateView", `openMainTab:${tab}`]);
+      });
+    }
+    await t.test(`${workspaceMode}: kbcc-open opens only the main page and fails closed`, async () => {
+      const handler = handlers.get("kbcc-open");
+      assert.ok(handler, "kbcc-open must be registered");
+      calls.length = 0;
+      await handler({ action: "kbcc-open" });
+      assert.deepEqual(calls, ["activateView"]);
+      for (const key of ["title", "path", "unknown"]) {
+        calls.length = 0;
+        await handler({ action: "kbcc-open", [key]: "synthetic" });
+        assert.deepEqual(calls, [], key);
+      }
+    });
+  }
+});
+
 async function unrelatedMetadataRefreshHarness() {
   const data = migrateData(null);
   data.settings.workspaceMode = "generic";
@@ -11426,6 +11500,27 @@ test("post-create Library filing rollback trashes only an unchanged operation-ow
   }, modified.library.id, modified.target, modified.policy()), /was preserved because it could not be proved unchanged/i);
   assert.equal(modified.entries.has("Research/Modified failure.md"), true);
   assert.deepEqual(modified.trashedPaths, []);
+});
+
+test("post-create Library filing rollback does not claim trash when Obsidian could not trash the note", async () => {
+  // Obsidian 1.15.1 resolves trashFile to false (no throw) when the system
+  // trash fails; the note then stays in the vault.
+  const refused = await targetedLibraryCreationHarness();
+  refused.plugin.assignRecordToLibrary = async () => { throw new Error("simulated filing failure"); };
+  (refused.plugin.app.fileManager as unknown as { trashFile(file: TAbstractFile): Promise<boolean> })
+    .trashFile = async () => false;
+  const error = await refused.plugin.createKnowledgeNoteInLibrary({
+    title: "Trash refused",
+    folder: "Research",
+    mode: "empty",
+    templatePath: "",
+    addToCollection: false,
+  }, refused.library.id, refused.target, refused.policy()).then(() => null, (reason: unknown) => reason);
+  assert.ok(error instanceof Error);
+  assert.doesNotMatch(error.message, /moved to Obsidian's trash/i);
+  assert.match(error.message, /could not move it to the trash/i);
+  assert.match(error.message, /Research\/Trash refused\.md/);
+  assert.equal(refused.entries.has("Research/Trash refused.md"), true);
 });
 
 test("note creation applies explicit YAML-safe Library tokens without rewriting the template", async () => {

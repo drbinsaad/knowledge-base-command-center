@@ -271,6 +271,40 @@ export class ExportImportCenterModal extends Modal {
     this.render();
   }
 
+  private closingFromAction = false;
+
+  /**
+   * The host's X, Escape and outside click all end here. While an action runs,
+   * keep the window open so its result and undo summary are not lost.
+   */
+  override close(): void {
+    if (this.busyAction && !this.closingFromAction) {
+      new Notice("Wait for the current export or import to finish.");
+      return;
+    }
+    super.close();
+  }
+
+  /** Host hook for phone swipe and outside click: refuse while an action runs. */
+  canDismiss(): boolean {
+    return !this.busyAction;
+  }
+
+  /** The window's own close at the end of a running action. */
+  private closeNow(): void {
+    this.closingFromAction = true;
+    try {
+      this.close();
+    } finally {
+      this.closingFromAction = false;
+    }
+  }
+
+  /** Host hook when a pop-out window is going away: the modal must close. */
+  onWindowClose(): void {
+    this.closeNow();
+  }
+
   onClose(): void {
     this.centerOpen = false;
     const viewWindow = modalOwnerWindow(this.contentEl);
@@ -792,7 +826,7 @@ export class ExportImportCenterModal extends Modal {
           }
           await this.plugin.undo();
           this.dataChanged = true;
-          if (this.guardOpenedBase()) this.close();
+          if (this.guardOpenedBase()) this.closeNow();
         })))
       .addButton((button) => button
         .setButtonText("Open placeholder queue")
@@ -1138,12 +1172,12 @@ export class ExportImportCenterModal extends Modal {
         if (!this.guardOpenedBase()) return;
         if (selection.recovery) this.plugin.recordRecoveryExport(now.getTime());
         new Notice(`Saved ${selectionCount(selection)} selected sections inside the vault at ${delivery.file.path}. Note contents were not included.`, 8000);
-        this.close();
+        this.closeNow();
         return;
       }
       if (selection.recovery) this.plugin.recordRecoveryExport(now.getTime());
       new Notice(`Export started: ${selectionCount(selection)} selected sections were sent to your downloads. This plugin cannot confirm the file was saved, so check your downloads folder. Note contents and attachments were not included.`, 10000);
-      this.close();
+      this.closeNow();
     } catch (error) {
       if (!this.guardOpenedBase()) return;
       if (commitStarted) {
@@ -1534,7 +1568,7 @@ export class ExportImportCenterModal extends Modal {
       // A negative sentinel means "never captured", which only prototype-only
       // unit-test fixtures can still be holding.
       openedDataEpoch: this.openedDataEpoch >= 0 ? this.openedDataEpoch : undefined,
-      onStale: () => { if (this.centerOpen) this.close(); },
+      onStale: () => { if (this.centerOpen) this.closeNow(); },
     });
   }
 
