@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   hostStyles = host;
 });
 
-async function openView(page: Page, options: { mobile?: boolean; dark?: boolean; count?: number; phoneChrome?: boolean; width?: number; height?: number; largeText?: boolean; scenario?: "related-overflow" | "attachments" | "placeholder-link" } = {}): Promise<void> {
+async function openView(page: Page, options: { mobile?: boolean; dark?: boolean; count?: number; phoneChrome?: boolean; width?: number; height?: number; largeText?: boolean; scenario?: "related-overflow" | "attachments" | "placeholder-link" | "quick-arabic" } = {}): Promise<void> {
   const errors: string[] = [];
   failures.set(page, errors);
   page.on("pageerror", (error) => errors.push(error.message));
@@ -720,6 +720,138 @@ test("fine-pointer desktop keeps compact control sizes", async ({ page }) => {
   const more = await size(".ent-cc-row-more");
   expect(more.width).toBeLessThan(44);
   expect(more.height).toBeLessThan(44);
+});
+
+test.describe("single-note quick Organizer iPhone390 with status bar", () => {
+  test.use({ hasTouch: true });
+
+  async function openPhoneOrganizer(page: Page, scenario?: "quick-arabic") {
+    await openView(page, { mobile: true, width: 390, height: 844, count: 8, scenario });
+    await openModal(page, "quick-organizer");
+    const dialog = page.getByRole("dialog", { name: "Organize this note", exact: true });
+    await expect(dialog.locator(".ent-cc-note-organizer-section-heading h3")).toBeVisible();
+    return dialog;
+  }
+
+  test("the 44-point close target clears the status bar", async ({ page }) => {
+    const dialog = await openPhoneOrganizer(page);
+    const inset = await dialog.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--safe-area-inset-top")));
+    expect(inset).toBe(47);
+    expect(await dialog.boundingBox()).toMatchObject({ x: 0, y: 0, width: 390 });
+    const close = dialog.locator(".modal-close-button");
+    await expect(close).toBeInViewport({ ratio: 1 });
+    const box = (await close.boundingBox())!;
+    expect.soft(box.y).toBeGreaterThanOrEqual(inset);
+    expect.soft(box.width).toBeGreaterThanOrEqual(44);
+    expect.soft(box.height).toBeGreaterThanOrEqual(44);
+  });
+
+  test("one frame surrounds the phone content without nested destination frames", async ({ page }, testInfo) => {
+    const dialog = await openPhoneOrganizer(page);
+    const edges = await dialog.evaluate((modal) => {
+      const measure = (name: string, element: Element) => {
+        const css = getComputedStyle(element);
+        const border = parseFloat(css.borderLeftWidth) + parseFloat(css.borderRightWidth);
+        const padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+        const background = css.backgroundColor;
+        return { name, border, padding, background, framed: border > 0 || padding > 0 || background !== "rgba(0, 0, 0, 0)" };
+      };
+      return {
+        shell: [
+          measure("window", modal),
+          measure("content area", modal.querySelector(".modal-content")!),
+          measure("scrolling panel", modal.querySelector(".ent-cc-note-organizer-panel")!),
+        ],
+        // Follow the collection search inward too: these wrappers can each consume width.
+        form: [
+          measure("destination section", modal.querySelector(".ent-cc-note-organizer-destination-section")!),
+          measure("destination card", modal.querySelector(".ent-cc-note-organizer-destination-card")!),
+          measure("collections fieldset", modal.querySelector(".ent-cc-note-organizer-collection-list")!.closest("fieldset")!),
+        ],
+      };
+    });
+    await testInfo.attach("phone-frames", { body: JSON.stringify(edges), contentType: "application/json" });
+    expect.soft(edges.shell.filter((edge) => edge.framed)).toHaveLength(1);
+    expect.soft(edges.form.filter((edge) => edge.framed).length, JSON.stringify(edges.form)).toBeLessThanOrEqual(1);
+  });
+
+  test("both searches, their lists and the final control scroll clear of the footer", async ({ page }, testInfo) => {
+    const dialog = await openPhoneOrganizer(page);
+    const panel = dialog.locator(".ent-cc-note-organizer-panel");
+    const footer = dialog.locator(".ent-cc-note-organizer-footer");
+    const checkVisible = async (label: string, controls: Locator[]) => {
+      const bounds = (await panel.boundingBox())!;
+      const buttons = (await footer.boundingBox())!;
+      const boxes = await Promise.all(controls.map((control) => control.boundingBox()));
+      await testInfo.attach(label, { body: JSON.stringify({ bounds, buttons, boxes }), contentType: "application/json" });
+      expect.soft(bounds.y + bounds.height).toBeLessThanOrEqual(buttons.y);
+      for (const [i, control] of controls.entries()) {
+        await expect.soft(control, label).toBeInViewport({ ratio: 1 });
+        const box = boxes[i]!;
+        expect.soft(box.y, label).toBeGreaterThanOrEqual(bounds.y);
+        expect.soft(box.y + box.height, label).toBeLessThanOrEqual(buttons.y);
+      }
+    };
+    const collections = dialog.getByRole("searchbox", { name: "Find a collection or subheading" });
+    await collections.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await checkVisible("collections", [collections, dialog.locator(".ent-cc-note-organizer-collection-list"),
+      dialog.locator(".ent-cc-note-organizer-collection-choice").last()]);
+    await dialog.getByRole("combobox", { name: "Index heading" }).selectOption("Research");
+    const headings = dialog.getByRole("searchbox", { name: "Find a heading or note" });
+    await headings.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await checkVisible("headings", [headings, dialog.getByRole("combobox", { name: "Under heading or note" })]);
+    await panel.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await checkVisible("end", [dialog.locator(".ent-cc-note-organizer-collection-choice").last(),
+      dialog.getByRole("button", { name: "More options: other knowledge bases" })]);
+  });
+
+  test("Review placement uses the accent and Cancel does not", async ({ page }, testInfo) => {
+    const dialog = await openPhoneOrganizer(page);
+    const review = dialog.getByRole("button", { name: "Review placement", exact: true });
+    const cancel = dialog.getByRole("button", { name: "Cancel", exact: true });
+    const background = (el: Element) => getComputedStyle(el).backgroundColor;
+    const colors = {
+      accent: await dialog.locator(".ent-cc-note-organizer-progress-step.is-active .ent-cc-note-organizer-progress-number").evaluate(background),
+      review: await review.evaluate(background), cancel: await cancel.evaluate(background),
+      disabled: await review.isDisabled(), opacity: await review.evaluate((el) => getComputedStyle(el).opacity),
+    };
+    await testInfo.attach("footer-colors", { body: JSON.stringify(colors), contentType: "application/json" });
+    expect.soft(colors.disabled).toBe(false);
+    expect.soft(colors.review).toBe(colors.accent);
+    expect.soft(colors.review).not.toBe(colors.cancel);
+  });
+
+  for (const arabic of [true, false]) {
+    test(arabic ? "Arabic starts on the right and each mixed path part is isolated" : "English title and path still start on the left", async ({ page }, testInfo) => {
+      const dialog = await openPhoneOrganizer(page, arabic ? "quick-arabic" : undefined);
+      const title = arabic ? "ملاحظة تجريبية" : "Selected research note";
+      const intro = dialog.locator(".ent-cc-note-organizer-section-heading");
+      await expect(intro.locator("h3")).toHaveText(title);
+      await expect(intro.locator("p")).toHaveText(`Research/${title}.md`);
+      const layout = await intro.evaluate((section) => {
+        const textBounds = (element: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          const text = range.getBoundingClientRect();
+          const box = element.getBoundingClientRect();
+          return { direction: getComputedStyle(element).direction, left: text.left - box.left, right: box.right - text.right };
+        };
+        const path = section.querySelector("p")!;
+        const parts = Array.from(path.children).filter((part) => getComputedStyle(part).unicodeBidi === "isolate");
+        return { title: textBounds(section.querySelector("h3")!), path: textBounds(path),
+          parts: parts.map((part) => ({ text: part.textContent, direction: getComputedStyle(part).direction })) };
+      });
+      await testInfo.attach("note-direction", { body: JSON.stringify(layout), contentType: "application/json" });
+      expect.soft(layout.title.direction).toBe(arabic ? "rtl" : "ltr");
+      expect.soft(Math.abs(arabic ? layout.title.right : layout.title.left)).toBeLessThanOrEqual(1);
+      if (arabic) {
+        expect.soft(layout.parts).toEqual([{ text: "Research", direction: "ltr" }, { text: `${title}.md`, direction: "rtl" }]);
+      } else {
+        expect(layout.path.direction).toBe("ltr");
+        expect(Math.abs(layout.path.left)).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });
 
 for (const device of [
