@@ -483,10 +483,11 @@ const organizerHost: NoteOrganizerHost = {
 // This separate fixture exercises the production modal and pure prepare/apply
 // engine against an isolated, in-memory store. main.ts owns the real draft
 // adapter and persistence writer; its integration suite covers that boundary.
-const quickNotePath = "Research/Selected research note.md";
+const quickNoteTitle = parameters.get("scenario") === "quick-arabic" ? "ملاحظة تجريبية" : "Selected research note";
+const quickNotePath = `Research/${quickNoteTitle}.md`;
 const quickParentPath = "Research/Methods.md";
 const quickRecords = [
-  record(0, { path: quickNotePath, title: "Selected research note", domain: "General" }),
+  record(0, { path: quickNotePath, title: quickNoteTitle, domain: "General" }),
   record(1, { path: "Research/Evidence.md", title: "Evidence" }),
   record(2, { path: "Research/Study design.md", title: "Study design" }),
   record(3, { path: quickParentPath, title: "Methods" }),

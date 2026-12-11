@@ -259,6 +259,27 @@ test("single-note entry starts at location with two stages and no vault tree or 
   assert.equal(button(surface.content, "Save organization").disabled, false);
 });
 
+test("single-note placement offers to keep the note where it is now", async () => {
+  const vault = notes(1);
+  const { content } = await openSingleNote(hostHarness(vault).host, vault[0].path);
+  const keep = selectByLabel(content, "Place in").querySelector('option[value="keep"]');
+  assert.equal(keep?.textContent, "Keep where it is now");
+});
+
+test("single-note collection counts use the singular only for one destination", async () => {
+  const vault = notes(1);
+  const { content } = await openSingleNote(hostHarness(vault).host, vault[0].path);
+  const count = () => content.querySelector('.ent-cc-note-organizer-page-status[role="status"]')?.textContent;
+  const counts = [count()];
+  for (const label of ["Board review", "Congenital"]) {
+    const choice = inputByLabel(content, label);
+    choice.checked = true;
+    choice.dispatch("change");
+    counts.push(count());
+  }
+  assert.deepEqual(counts, ["0 destinations selected", "1 destination selected", "2 destinations selected"]);
+});
+
 test("single-note mode requires exactly one preselection and never replaces the bulk flow", async () => {
   const vaultNotes = notes(2);
   for (const paths of [[], vaultNotes.map((note) => note.path)]) {

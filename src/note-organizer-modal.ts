@@ -1274,11 +1274,23 @@ export class NoteOrganizerModal extends Modal {
 
   private renderDestinations(parent: HTMLElement): void {
     const intro = parent.createDiv({ cls: "ent-cc-note-organizer-section-heading" });
-    intro.createEl("h3", {
-      text: this.singleNote ? this.noteName(this.preselectedPaths[0] ?? "") : "Choose knowledge-base destinations",
+    const path = this.preselectedPaths[0] ?? "";
+    const heading = intro.createEl("h3", {
+      text: this.singleNote ? this.noteName(path) : "Choose knowledge-base destinations",
       attr: { tabindex: "-1", "data-organizer-focus": "stage-heading:destinations" },
     });
-    intro.createEl("p", { text: this.singleNote ? this.preselectedPaths[0] ?? "" : `${this.selectedPaths.size.toLocaleString()} selected notes inherit the shared destinations unless you choose Skip or Custom below.`, attr: { dir: "auto" } });
+    const description = intro.createEl("p", { attr: { dir: "auto" } });
+    if (this.singleNote) {
+      heading.setAttribute("dir", "auto");
+      const slash = path.lastIndexOf("/");
+      if (slash >= 0) {
+        description.createEl("bdi", { text: path.slice(0, slash), attr: { dir: "auto" } });
+        description.createSpan({ text: "/" });
+      }
+      description.createEl("bdi", { text: path.slice(slash + 1), attr: { dir: "auto" } });
+    } else {
+      description.setText(`${this.selectedPaths.size.toLocaleString()} selected notes inherit the shared destinations unless you choose Skip or Custom below.`);
+    }
     if (this.singleNoteUnavailable()) {
       parent.createDiv({ cls: "ent-cc-note-organizer-error", text: "This note is no longer available. Close this window and open the note again.", attr: { role: "alert" } });
       return;
@@ -1498,7 +1510,7 @@ export class NoteOrganizerModal extends Modal {
       `${ownerKey}-${destination.key}-primary-mode`,
       destination.primary.mode,
       [
-        { value: "keep", label: "Keep current primary placement" },
+        { value: "keep", label: "Keep where it is now" },
         { value: "index", label: `Place in ${base?.indexName ?? "Knowledge Index"}` },
         { value: "library", label: "Place in a Library" },
         { value: "none", label: "No primary placement" },
@@ -1688,7 +1700,8 @@ export class NoteOrganizerModal extends Modal {
     section.createDiv({ cls: "ent-cc-note-organizer-help", text: this.singleNote
       ? "Check to add this note; uncheck to remove it. Changes are saved only after Review."
       : "Choose exact Collection destinations. New headings and membership are saved together after Review." });
-    section.createDiv({ cls: "ent-cc-note-organizer-page-status", text: `${destination.collections.targets.length.toLocaleString()} selected destinations`, attr: { role: "status" } });
+    const targetCount = destination.collections.targets.length;
+    section.createDiv({ cls: "ent-cc-note-organizer-page-status", text: `${targetCount.toLocaleString()} ${targetCount === 1 ? "destination" : "destinations"} selected`, attr: { role: "status" } });
     const search = section.createEl("input", { type: "search", cls: "ent-cc-note-organizer-search", attr: { "aria-label": "Find a collection or subheading", placeholder: "Find a collection or subheading", "data-organizer-focus": `collection-search:${destination.key}` } });
     search.value = this.collectionQueries.get(destination.key) ?? "";
     search.disabled = this.busy;

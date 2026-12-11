@@ -5391,6 +5391,33 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+@media (max-width: 760px) {
+  .ent-cc-note-organizer-modal.is-single-note {
+    padding-top: max(20px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
+
+  .ent-cc-note-organizer-modal.is-single-note .modal-close-button {
+    top: max(8px, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ent-cc-note-organizer-modal.is-single-note :is(
+    .ent-cc-note-organizer-root,
+    .ent-cc-note-organizer-panel,
+    .ent-cc-note-organizer-destination-section,
+    .ent-cc-note-organizer-destination-card
+  ) {
+    padding-inline: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ent-cc-note-organizer-modal.is-single-note .ent-cc-note-organizer-panel {
+    padding-bottom: 8px;
+  }
+}
+
 .ent-cc-note-organizer-render-root {
   display: flex;
   min-height: 0;
