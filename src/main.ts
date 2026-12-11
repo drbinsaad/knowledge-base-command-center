@@ -10644,18 +10644,20 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   }
 
   /** Move only this operation's still-identical, still-unchanged file to trash. */
-  private async trashPristineUnfiledKnowledgeNote(file: TFile, expectedContent: string): Promise<boolean> {
+  private async trashPristineUnfiledKnowledgeNote(file: TFile, expectedContent: string): Promise<"trashed" | "kept" | "trash-refused"> {
     try {
-      if (this.app.vault.getAbstractFileByPath(file.path) !== file) return false;
+      if (this.app.vault.getAbstractFileByPath(file.path) !== file) return "kept";
       // Rollback is destructive (though recoverable), so bypass the read
       // cache and compare the latest bytes Obsidian can read from disk.
       const currentContent = await this.app.vault.read(file);
-      if (currentContent !== expectedContent || this.app.vault.getAbstractFileByPath(file.path) !== file) return false;
-      await this.app.fileManager.trashFile(file);
-      return true;
+      if (currentContent !== expectedContent || this.app.vault.getAbstractFileByPath(file.path) !== file) return "kept";
+      // Obsidian 1.15.1+ resolves false, without throwing, when the system
+      // trash refused the file; the 1.14 typings still say Promise<void>.
+      const moved: unknown = await this.app.fileManager.trashFile(file);
+      return moved === false ? "trash-refused" : "trashed";
     } catch (error) {
       console.warn(`Knowledge Base Command Center preserved unfiled note ${file.path} because safe trash rollback failed`, error);
-      return false;
+      return "kept";
     }
   }
 
@@ -10713,10 +10715,13 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         await this.assignRecordToLibrary(createdFile.path, libraryId, target);
         return createdFile;
       } catch (error) {
-        const rolledBack = await this.trashPristineUnfiledKnowledgeNote(createdFile, content);
-        if (rolledBack) {
+        const rollback = await this.trashPristineUnfiledKnowledgeNote(createdFile, content);
+        if (rollback === "trashed") {
           await this.removeCreatedEmptyFolders(createdFolders);
           throw new Error(`The note could not be filed under the selected Library destination (${errorMessage(error)}). The unchanged Markdown file was moved to Obsidian's trash.`);
+        }
+        if (rollback === "trash-refused") {
+          throw new Error(`The note was created at ${createdFile.path}, but it could not be filed (${errorMessage(error)}). It was kept in the vault because Obsidian could not move it to the trash; use Add existing note to place it.`);
         }
         throw new Error(`The note was created at ${createdFile.path}, but it could not be filed (${errorMessage(error)}). It was preserved because it could not be proved unchanged; use Add existing note to place it.`);
       }
