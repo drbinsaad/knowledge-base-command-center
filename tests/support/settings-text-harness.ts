@@ -104,6 +104,8 @@ export function harness(options: {
     getTemplateFiles: () => [],
     getIndexGroups: () => [],
     getFollowUpCategories: () => [],
+    getShortCommandNames: () => false,
+    setShortCommandNames: (_on: boolean) => {},
     countOrphanedByPrimaryFolderChange: () => 0,
     countOrphanedByProposalFolderChange: () => options.orphaned ?? 0,
     savePluginData: async (saveOptions?: { finishAfterUnload?: boolean }) => {

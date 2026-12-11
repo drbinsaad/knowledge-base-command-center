@@ -56,6 +56,8 @@ interface SettingsHost extends Plugin {
   librarySubjectCount(id: string): number;
   getFollowUpCategories(): FollowUpCategoryDefinition[];
   replaceFollowUpCategories(categories: readonly FollowUpCategoryDefinition[]): Promise<void>;
+  getShortCommandNames(): boolean;
+  setShortCommandNames(on: boolean): void;
 }
 
 type DirectSettingsDataField = "activeTab" | "indexGroupOrder";
@@ -1204,6 +1206,9 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
                 await this.save(false);
               }));
           }, ["new tab", "same tab", "split", "last note tab"]),
+          renderSetting("Short command names", "Show KBCC instead of the full plugin name in front of its commands in the command list, on this device. Type kbcc to find them either way.", (row) => {
+            row.addToggle((toggle) => toggle.setValue(this.host.getShortCommandNames()).onChange((value) => this.host.setShortCommandNames(value)));
+          }, ["kbcc", "command palette"]),
         ],
       },
       {
