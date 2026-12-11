@@ -103,7 +103,7 @@ async function openView(page: Page, options: { width?: number; tablet?: boolean;
   await expect.poll(() => page.evaluate(() => Boolean((window as unknown as { kbccBrowserHarness?: { ready: boolean } }).kbccBrowserHarness?.ready))).toBe(true);
   await expect(page.locator(".ent-cc-shell")).toBeVisible();
   await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", options.tablet ? "compact" : "narrow");
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(() => new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))));
 }
 
 test.afterEach(async ({ page }) => {
