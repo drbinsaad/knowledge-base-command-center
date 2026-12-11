@@ -23,12 +23,13 @@ async function turns(count = 30): Promise<void> {
 async function quitHarness(vaultId: string) {
   const fakeDocument = { hidden: false };
   const timers = new Map<number, Listener>();
+  const delays = new Map<number, number>();
   let nextTimer = 1;
   const fakeWindow = {
     setTimeout: (callback: Listener, delay: number) => {
       const id = nextTimer++;
       timers.set(id, callback);
-      void delay;
+      delays.set(id, delay);
       return id;
     },
     clearTimeout: (id: number) => { timers.delete(id); },
@@ -103,6 +104,7 @@ async function quitHarness(vaultId: string) {
     tab,
     saved,
     timers,
+    delays,
     disk: () => disk,
     unloadCalls: () => unloadCalls,
     holdSaves(gate: Promise<void> | null) { holdSave = gate; },
@@ -182,6 +184,7 @@ test("T27: quit never waits longer than about 3 seconds for a save that never en
     assert.equal(settled, false);
     const capTimers = [...h.timers.keys()].filter((id) => !pendingBefore.has(id));
     assert.equal(capTimers.length, 1, "one cap timer, no polling");
+    assert.equal(h.delays.get(capTimers[0]), 3000, "the cap is the owner's 3 seconds");
     h.timers.get(capTimers[0])!();
     await turns();
     assert.equal(settled, true, "the cap lets Obsidian quit");
@@ -193,13 +196,52 @@ test("T27: quit never waits longer than about 3 seconds for a save that never en
 test("T27: in read-only state the hidden page and quit save nothing", async () => {
   const h = await quitHarness("vault-t27-read-only");
   try {
+    const readOnly = h.plugin as unknown as { dataCompatibilityWarning: string };
+    readOnly.dataCompatibilityWarning = "Simulated read-only state.";
     h.typeDraft("Typed while data is read-only");
-    (h.plugin as unknown as { dataCompatibilityWarning: string }).dataCompatibilityWarning = "Simulated read-only state.";
+    assert.equal(h.timers.size, 1, "the draft waits in the 0.6 s buffer");
     h.hide();
+    assert.equal(h.timers.size, 0, "the hidden page did take the draft out of the buffer");
+    await turns();
+    h.typeDraft("Typed while data is read-only, then quit");
     const handed = h.quit();
+    assert.equal([...h.timers.values()].length, 1, "quit took the draft out of the buffer; only its cap timer is left");
     await Promise.all(handed);
     await turns();
-    assert.equal(h.saved.length, 0);
+    assert.equal(h.saved.length, 0, "read-only state writes nothing");
+  } finally {
+    h.restore();
+  }
+});
+
+test("T27: a hidden page followed by quit saves the draft once", async () => {
+  const h = await quitHarness("vault-t27-hidden-then-quit");
+  try {
+    h.typeDraft("Typed, then hidden, then quit");
+    h.hide();
+    await Promise.all(h.quit());
+    await turns();
+    assert.equal(h.saved.length, 1);
+    assert.equal(activeSubtitle(h.disk()), "Typed, then hidden, then quit");
+  } finally {
+    h.restore();
+  }
+});
+
+test("T27: after a Sync reload or base switch, the hidden page and quit drop the old draft instead of saving it", async () => {
+  const h = await quitHarness("vault-t27-stale-draft");
+  try {
+    const seam = h.plugin as unknown as { dataEpoch: number; externalChangeGeneration: number };
+    h.typeDraft("Typed before synced data replaced this base");
+    seam.externalChangeGeneration += 1;
+    h.hide();
+    await turns();
+    h.typeDraft("Typed before the active base changed");
+    seam.dataEpoch += 1;
+    await Promise.all(h.quit());
+    await turns();
+    assert.equal(h.saved.length, 0, "stale text is never written over newer data");
+    assert.equal(h.timers.size, 1, "both drafts left the buffer; only the quit cap timer is left");
   } finally {
     h.restore();
   }
