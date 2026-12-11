@@ -143,6 +143,28 @@ export class PortfolioTransferModal extends Modal {
     this.modalEl.removeClass("is-virtual-keyboard-open");
   }
 
+  /**
+   * The host's X, Escape and outside click all end here. While an action runs,
+   * keep the window open so its result is not lost.
+   */
+  override close(): void {
+    if (this.busy) {
+      new Notice("Wait for the current portfolio action to finish.");
+      return;
+    }
+    super.close();
+  }
+
+  /** Host hook for phone swipe and outside click: refuse while an action runs. */
+  canDismiss(): boolean {
+    return !this.busy;
+  }
+
+  /** The window's own close at the end of a running action. */
+  private closeNow(): void {
+    super.close();
+  }
+
   private render(): void {
     const scrollTop = this.panelEl?.scrollTop ?? 0;
     this.panelEl = null;
@@ -397,11 +419,11 @@ export class PortfolioTransferModal extends Modal {
     );
     if (delivery.medium === "vault") {
       new Notice(`Saved the ${bundle.manifest.baseCount}-base portfolio at ${delivery.file.path}. Note bodies and attachments were not included.`, 9000);
-      this.close();
+      this.closeNow();
       return;
     }
     new Notice(`Exported ${bundle.manifest.baseCount} independent portable packages. Note bodies and attachments were not included.`);
-    this.close();
+    this.closeNow();
   }
 
   private renderImport(): void {
@@ -661,7 +683,7 @@ export class PortfolioTransferModal extends Modal {
       ? ` Recovery exports were saved first at ${recoveryPaths.join(", ")}.`
       : "";
     new Notice(`Portfolio import complete.${recoveryText} Markdown notes and attachments were not changed.`, 12000);
-    this.close();
+    this.closeNow();
   }
 
   private chooseFile(): void {

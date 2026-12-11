@@ -11502,6 +11502,27 @@ test("post-create Library filing rollback trashes only an unchanged operation-ow
   assert.deepEqual(modified.trashedPaths, []);
 });
 
+test("post-create Library filing rollback does not claim trash when Obsidian could not trash the note", async () => {
+  // Obsidian 1.15.1 resolves trashFile to false (no throw) when the system
+  // trash fails; the note then stays in the vault.
+  const refused = await targetedLibraryCreationHarness();
+  refused.plugin.assignRecordToLibrary = async () => { throw new Error("simulated filing failure"); };
+  (refused.plugin.app.fileManager as unknown as { trashFile(file: TAbstractFile): Promise<boolean> })
+    .trashFile = async () => false;
+  const error = await refused.plugin.createKnowledgeNoteInLibrary({
+    title: "Trash refused",
+    folder: "Research",
+    mode: "empty",
+    templatePath: "",
+    addToCollection: false,
+  }, refused.library.id, refused.target, refused.policy()).then(() => null, (reason: unknown) => reason);
+  assert.ok(error instanceof Error);
+  assert.doesNotMatch(error.message, /moved to Obsidian's trash/i);
+  assert.match(error.message, /could not move it to the trash/i);
+  assert.match(error.message, /Research\/Trash refused\.md/);
+  assert.equal(refused.entries.has("Research/Trash refused.md"), true);
+});
+
 test("note creation applies explicit YAML-safe Library tokens without rewriting the template", async () => {
   const templatesFolder = new TFolder("Templates");
   const researchFolder = new TFolder("Research");
