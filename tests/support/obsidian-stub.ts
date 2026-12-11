@@ -125,6 +125,7 @@ export class Plugin {
   addSettingTab(): void {}
   registerBasesView(): void {}
   registerEvent(): void {}
+  register(_callback: () => void): void {}
 }
 
 export class ItemView {

@@ -1,3 +1,4 @@
+import { NewTabButtons } from "./new-tab-buttons";
 import { MarkdownView, normalizePath, Notice, parseYaml, Platform, Plugin, setIcon, TFile, TFolder, type Menu, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import {
   attachmentCollisionKey,
@@ -854,11 +855,22 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   private activeLegacyIndexReviewBaseId = "";
   dataCompatibilityWarning = "";
 
+  newTabButtons!: NewTabButtons;
+
   async onload(): Promise<void> {
     this.activateAppWriteBarrier();
     this.loadSyncRecoveryLocalState();
     this.loadVaultRenameJournal();
     const initialLoad = await this.loadPluginData();
+    this.newTabButtons = new NewTabButtons(this.app, {
+      openMain: () => this.run(() => this.activateView()),
+      openQuickEntry: () => {
+        const currentPath = this.app.workspace.getActiveFile()?.path;
+        void this.withView((view) => view.openQuickEntry(currentPath));
+      },
+    });
+    this.newTabButtons.load();
+    this.register(() => this.newTabButtons.stop());
     if (this.activateVaultRenameJournalForCurrentStore()) this.schedulePendingVaultRenameRepairs();
     this.registerView(VIEW_TYPE, (leaf) => new EntVaultCommandCenterView(leaf, this));
     this.registerHoverLinkSource("ent-vault-command-center", {
