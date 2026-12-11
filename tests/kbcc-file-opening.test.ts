@@ -6,7 +6,9 @@ import { TFile } from "./support/obsidian-stub.ts";
 
 type LeafArgs = unknown[];
 
-async function fixture(behavior: "same-tab" | "split" | "new-tab", openFailure?: Error) {
+interface OpenLeafSpec { path: string; activeTime?: number; type?: string }
+
+async function fixture(behavior: "same-tab" | "split" | "new-tab", openFailure?: Error, openLeafSpecs: OpenLeafSpec[] = []) {
   const data = migrateData(null);
   data.settings.workspaceMode = "generic";
   data.settings.openNoteBehavior = behavior;
@@ -14,11 +16,22 @@ async function fixture(behavior: "same-tab" | "split" | "new-tab", openFailure?:
   const leafRequests: LeafArgs[] = [];
   const opened: string[] = [];
   let foregroundPath: string | null = null;
+  const revealed: unknown[] = [];
+  const activated: Array<{ leaf: unknown; focus: boolean | undefined }> = [];
+  // Tabs that already exist. Like a tab the host has not loaded yet, they
+  // expose their note only through getViewState, never through leaf.view.
+  const openLeaves = openLeafSpecs.map((spec) => ({
+    spec,
+    activeTime: spec.activeTime,
+    getViewState: () => ({ type: spec.type ?? "markdown", state: { file: spec.path } }),
+    openFile: async (file: TFile) => { opened.push(file.path); },
+  }));
   const app = {
     vault: { configDir: ".obsidian", getMarkdownFiles: () => [], getAbstractFileByPath: () => null },
     workspace: {
-      getLeavesOfType: () => [],
-      revealLeaf: async () => {},
+      getLeavesOfType: (type: string) => type === "markdown" ? openLeaves.filter((leaf) => (leaf.spec.type ?? "markdown") === "markdown") : [],
+      revealLeaf: async (leaf: unknown) => { revealed.push(leaf); },
+      setActiveLeaf: (leaf: unknown, options?: { focus?: boolean }) => { activated.push({ leaf, focus: options?.focus }); },
       getLeaf: (...args: unknown[]) => {
         leafRequests.push(args);
         return {
@@ -47,7 +60,7 @@ async function fixture(behavior: "same-tab" | "split" | "new-tab", openFailure?:
       return { activeTab: "collections", selectedPath: "Notes/a.md", query: "q", detailVisible: true, browseRowLimit: 900, browseStructureLimit: 600, listScrollTop: 5, detailScrollTop: 6 };
     },
   };
-  return { plugin, leafRequests, opened, localValues, sourceView: sourceView as never, captures: () => captures, foregroundPath: () => foregroundPath };
+  return { plugin, leafRequests, opened, localValues, sourceView: sourceView as never, captures: () => captures, foregroundPath: () => foregroundPath, openLeaves, revealed, activated };
 }
 
 test("O1 non-Markdown files opened from KBCC request a new tab for every open preference", async () => {
@@ -112,4 +125,49 @@ test("O6 supported attachment opens show their new tab while retaining the comma
     assert.equal(f.foregroundPath(), path);
     assert.equal(f.captures(), 0);
   }
+});
+
+test("O7 a note that is already open is shown in its own tab instead of a second copy, for every open preference", async () => {
+  for (const behavior of ["same-tab", "split", "new-tab"] as const) {
+    const f = await fixture(behavior, undefined, [{ path: "Notes/Other.md" }, { path: "Notes/Topic.md" }]);
+    await f.plugin.openFile(new TFile("Notes/Topic.md"), f.sourceView);
+    assert.deepEqual(f.leafRequests, [], `${behavior}: no new tab, split or current-tab leaf is requested`);
+    assert.deepEqual(f.opened, [], `${behavior}: the open tab is not reloaded`);
+    assert.deepEqual(f.revealed, [f.openLeaves[1]], `${behavior}: the existing tab is brought to the front`);
+    assert.deepEqual(f.activated, [{ leaf: f.openLeaves[1], focus: true }], behavior);
+    assert.equal(f.captures(), 1, "the return route to KBCC is still captured");
+    const durable = f.localValues.get(KBCC_RETURN_NAVIGATION_STATE_KEY) as { routes?: Array<{ notePath?: string }> } | undefined;
+    assert.equal(durable?.routes?.[0]?.notePath, "Notes/Topic.md");
+  }
+});
+
+test("O8 when two tabs already show the note, the most recently used one is shown", async () => {
+  for (const [times, expectedIndex] of [[[10, 30, 20], 1], [[30, 10, 20], 0], [[10, 20, 30], 2]] as const) {
+    const f = await fixture("new-tab", undefined, times.map((activeTime) => ({ path: "Notes/Topic.md", activeTime })));
+    await f.plugin.openFile(new TFile("Notes/Topic.md"), f.sourceView);
+    assert.deepEqual(f.leafRequests, []);
+    assert.deepEqual(f.revealed, [f.openLeaves[expectedIndex]], times.join(","));
+  }
+  const unknownTimes = await fixture("new-tab", undefined, [{ path: "Notes/Topic.md" }, { path: "Notes/Topic.md" }]);
+  await unknownTimes.plugin.openFile(new TFile("Notes/Topic.md"), unknownTimes.sourceView);
+  assert.deepEqual(unknownTimes.revealed, [unknownTimes.openLeaves[0]], "without usage times the first matching tab is shown");
+});
+
+test("O9 other open tabs do not change how a note that is not open yet is opened", async () => {
+  const expected: Record<string, unknown[]> = { "same-tab": [false], split: ["split", "vertical"], "new-tab": ["tab"] };
+  for (const behavior of ["same-tab", "split", "new-tab"] as const) {
+    const f = await fixture(behavior, undefined, [{ path: "Notes/Other.md" }, { path: "Notes/topic.md" }, { path: "Notes/Topic.md", type: "pdf" }]);
+    await f.plugin.openFile(new TFile("Notes/Topic.md"), f.sourceView);
+    assert.deepEqual(f.leafRequests, [expected[behavior]], behavior);
+    assert.deepEqual(f.opened, ["Notes/Topic.md"]);
+    assert.equal(f.foregroundPath(), "Notes/Topic.md");
+    assert.deepEqual(f.activated, []);
+  }
+});
+
+test("O10 a non-Markdown file opened from KBCC still gets a new tab even when a tab reports its path", async () => {
+  const f = await fixture("new-tab", undefined, [{ path: "Files/Paper.pdf" }]);
+  await f.plugin.openFile(new TFile("Files/Paper.pdf"), f.sourceView);
+  assert.deepEqual(f.leafRequests, [["tab"]]);
+  assert.deepEqual(f.opened, ["Files/Paper.pdf"]);
 });

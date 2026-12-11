@@ -1,4 +1,4 @@
-import { MarkdownView, normalizePath, Notice, parseYaml, Platform, Plugin, setIcon, TFile, TFolder, type Menu, type TAbstractFile } from "obsidian";
+import { MarkdownView, normalizePath, Notice, parseYaml, Platform, Plugin, setIcon, TFile, TFolder, type Menu, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import {
   attachmentCollisionKey,
   attachmentFileName,
@@ -11887,6 +11887,24 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           this.kbccReturnPersistenceWarningShown = true;
           new Notice("The note will open, but its command center return destination could not be preserved.", 8000);
         }
+      }
+    }
+    if (file.extension.toLowerCase() === "md") {
+      // A note that is already open is shown in its own tab, never as a
+      // second copy. The view state also names notes in tabs the host has
+      // not loaded yet. activeTime is not in the public API: without it the
+      // first matching tab is used.
+      let shown: WorkspaceLeaf | null = null;
+      let shownTime = -1;
+      for (const candidate of this.app.workspace.getLeavesOfType("markdown")) {
+        if (candidate.getViewState?.().state?.file !== file.path) continue;
+        const time = Number((candidate as { activeTime?: unknown }).activeTime) || 0;
+        if (time > shownTime) { shown = candidate; shownTime = time; }
+      }
+      if (shown) {
+        await this.app.workspace.revealLeaf(shown);
+        this.app.workspace.setActiveLeaf(shown, { focus: true });
+        return;
       }
     }
     const behavior = this.data.settings.openNoteBehavior;
