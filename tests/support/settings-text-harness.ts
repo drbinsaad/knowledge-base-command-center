@@ -87,6 +87,7 @@ export function harness(options: {
   const state = { epoch: 1, generation: 0, unloaded: false, attempts: 0, refreshes: 0, updates: 0, compensations: 0 };
   const saved: PluginData[] = [];
   const host = {
+    newTabButtons: { enabled: false, setEnabled(_value: boolean) {} },
     app: {
       vault: { configDir: ".obsidian", getAllLoadedFiles: () => [], getMarkdownFiles: () => [] },
       metadataCache: { getFileCache: () => null },

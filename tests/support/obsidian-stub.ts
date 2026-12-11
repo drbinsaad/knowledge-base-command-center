@@ -126,6 +126,7 @@ export class Plugin {
   registerBasesView(): void {}
   registerEvent(): void {}
   registerDomEvent(): void {}
+  register(_callback: () => void): void {}
 }
 
 export class ItemView {
