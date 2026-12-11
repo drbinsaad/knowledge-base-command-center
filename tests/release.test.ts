@@ -473,7 +473,7 @@ test("the workflow checks main before installing and again before publishing a d
   const install = buildJob.indexOf("npm ci");
   assert.ok(fetch >= 0 && fetch < verify && verify < install, "fetch main, verify the tag, then install dependencies");
 
-  const steps = releaseJob.split(/\n  \S/, 1)[0].split("\n      - name: ");
+  const steps = releaseJob.split(/\n {2}\S/, 1)[0].split("\n      - name: ");
   const checksum = steps.findIndex((step) => step.includes("sha256sum -c SHA256SUMS.txt"));
   const attest = steps.findIndex((step) => step.includes("actions/attest-build-provenance@"));
   const recheck = steps.findIndex((step) => step.startsWith("Verify the tag is still the newest main commit\n"));
