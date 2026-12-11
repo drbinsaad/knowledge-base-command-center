@@ -20,19 +20,21 @@ interface ParsedSemanticVersion {
   prerelease: string[] | null;
 }
 
-export const UPDATE_ANNOUNCEMENT_0_27_3: UpdateAnnouncement = {
-  version: "0.27.3",
-  title: "What’s new in Knowledge Base Command Center 0.27.3",
-  intro: "Opened notes come to the front, and a damaged data file is recovered.",
+export const UPDATE_ANNOUNCEMENT_0_28_0: UpdateAnnouncement = {
+  version: "0.28.0",
+  title: "What’s new in Knowledge Base Command Center 0.28.0",
+  intro: "Quicker ways into KBCC, and an already open note comes to the front.",
   highlights: [
-    "A note opened from a Command Center dialog now comes to the front instead of loading in a hidden tab.",
-    "If the data file is damaged, the automatic backup is restored or the plugin stays read-only. The damaged file is kept as a dated copy.",
+    "The obsidian://kbcc-open link opens KBCC, for example from a Home Screen shortcut. New commands Open inbox and Open index; every command has an icon.",
+    "A note that is already open comes to the front in its own tab instead of opening again.",
+    "Two new settings, off by default: New tab buttons and Short command names. The tab is now titled KBCC.",
+    "Text typed in settings is saved when the app is hidden or quits. An import dialog can no longer be closed while it is still running.",
   ],
-  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.27.3",
+  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.0",
 };
 
 const ANNOUNCEMENTS = new Map<string, UpdateAnnouncement>([
-  [UPDATE_ANNOUNCEMENT_0_27_3.version, UPDATE_ANNOUNCEMENT_0_27_3],
+  [UPDATE_ANNOUNCEMENT_0_28_0.version, UPDATE_ANNOUNCEMENT_0_28_0],
 ]);
 
 function parseSemanticVersion(value: string): ParsedSemanticVersion | null {

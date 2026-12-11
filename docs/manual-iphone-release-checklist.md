@@ -2,7 +2,21 @@
 
 Complete this checklist on a physical iPhone before tagging a release that changes search, navigation, modals, import/export, Sync handling, or mobile styles. Simulator and automated DOM results may accompany this record but do not replace it.
 
-## 0.27.3 Note opening and damaged data file
+## 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings
+
+Status: **Unverified — not executed on a physical iPhone or iPad.** Publication of 0.28.0 depends on a maintainer-authorized waiver for 0.28.0 only, recorded in the [0.28.0 evidence](release-evidence/0.28.0-iphone.md). Automated checks and Mac-app checks supplement, but do not execute, these physical rows. No earlier waiver is reused.
+
+1. On iPhone and iPad, open KBCC with an Apple Shortcut that uses `obsidian://kbcc-open`, and verify one KBCC tab comes to the front. Run **Open inbox** and **Open index** from the mobile toolbar and verify every KBCC toolbar command shows an icon.
+2. Turn on **New tab buttons**, open a New tab and verify **Knowledge base** and **Quick entry** work; turn it off and verify the buttons are gone. Turn on **Short command names** and verify the command list shows KBCC commands on one line; turn it off. Verify the tab title reads KBCC.
+3. Open a note that is already open and verify its own tab comes to the front, with New tab, Last note tab and Vertical split. Create a note with **Add to collection** ticked and verify the note opens after the picker is finished.
+4. In portrait and landscape, verify the list uses the full width with long titles, no blank band above the bottom bar, and that a double-tap on a title does not activate anything in the details page.
+5. Start an import and verify its dialog cannot be dismissed by swipe or outside tap until the import finishes. Type in a KBCC settings box, send Obsidian to the background at once, reopen it and verify the text is kept.
+6. Verify VoiceOver, native keyboard, large text, safe areas, RTL, orientation and touch target usability on physical iPhone/iPad, and that the two per-device settings are not carried to a second device by Sync.
+7. Upgrade from 0.27.3 and verify four highlights, reachable actions, no replay after reload and exactly https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.0 in What's new.
+
+All physical rows remain **Unexecuted**. This is not a physical-device Pass.
+
+## Historical 0.27.3 Note opening and damaged data file
 
 Status: **Maintainer-authorized waiver for 0.27.3 only — Unverified — not executed on a physical iPhone or iPad.** On 11 December 2026 the maintainer wrote **“Publish 0.27.3”**, naming the scope and stating that physical iPhone/iPad testing, VoiceOver and two-device Sync stay untested. Automated checks and Mac-app checks supplement, but do not execute, these physical rows. See the [0.27.3 evidence](release-evidence/0.27.3-iphone.md). No earlier waiver is reused.
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.28.0
+
+### Getting to KBCC
+
+- New link `obsidian://kbcc-open` opens KBCC, for example from an Apple Shortcut on the Home Screen. The link accepts no extra data.
+- New commands **Open inbox** and **Open index** go straight to those pages. Every KBCC command now has an icon, so the phone toolbar no longer shows "?" for them.
+- New setting **New tab buttons**, under Navigation and behavior, adds **Knowledge base** and **Quick entry** buttons to Obsidian's New tab page. It is off by default and set per device. If Obsidian changes that page, no buttons are added and no error is shown.
+- The KBCC tab is now titled **KBCC**, so the title is no longer cut off. The plugin's public name is unchanged.
+- New setting **Short command names** shows "KBCC" instead of the full plugin name in front of KBCC commands in the command list. It is off by default and set per device. Typing "kbcc" finds the commands either way, and command IDs are unchanged.
+
+### Opening notes
+
+- A note that is already open now comes to the front in its own tab instead of opening a second copy. This works with all three **Open notes** choices; if the note is open in several tabs, the most recently used one is shown.
+- The **Open notes** choice "Current tab" is renamed **Last note tab**, which is what it does: it reuses the last note tab, not the KBCC tab. Your saved choice is kept.
+- When **Add to collection** is ticked while creating a note, the new note now opens after the collection picker is finished, so the picker no longer sits on top of it.
+- On a phone or a narrow pane, the second click of a double-click on a title no longer lands on something else in the details page that opened under it. A single tap still shows the details first.
+
+### Phone layout
+
+- On iPhone the KBCC list uses the full width: no double margin at the edges, no empty column beside note titles and no blank band above the bottom bar, so longer titles fit. Checked in phone-size test browsers, not on a physical iPhone.
+
+### Imports and settings
+
+- Both import windows can no longer be closed while an action is still running, so you always see the result and the Undo summary.
+- When KBCC cannot move an unused new note to the trash, it now says the note was kept instead of "moved to trash".
+- Text typed in a KBCC settings box is saved when Obsidian goes to the background. When Obsidian quits, it waits for this save for at most 3 seconds. A quit during start-up, before the layout is ready, is not covered.
+
+### Maintenance
+
+- Minimum Obsidian remains 1.13.0. The plugin ID, existing command IDs and data formats are unchanged. The two new settings are stored on each device, not in synced data. No runtime dependencies or network access are added.
+- The maintainer raised the size limits for these changes: JavaScript to 1,320,000 raw / 350,000 gzip bytes (was 1,303,000 / 345,000) and CSS to 175,000 raw bytes (was 170,000). The CSS gzip limit stays 23,700 bytes.
+- Physical iPhone/iPad, VoiceOver, native touch/keyboard, two-device Sync and a real quit of the Obsidian app remain **unverified** for 0.28.0. See the [0.28.0 evidence](https://github.com/drbinsaad/knowledge-base-command-center/blob/0.28.0/docs/release-evidence/0.28.0-iphone.md).
+
 ## 0.27.3
 
 ### Note opening
