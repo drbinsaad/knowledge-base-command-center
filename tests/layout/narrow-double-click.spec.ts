@@ -50,7 +50,9 @@ for (const mobile of [true, false]) {
       probe.addEventListener("click", () => { document.body.dataset.strayClicks = "1"; });
       probe.addEventListener("dblclick", () => { document.body.dataset.strayDoubleClicks = "1"; });
     }, point);
-    await page.mouse.click(point.x, point.y, { clickCount: 2 });
+    // The second half of a real double-click: one press with click count 2 at the same point.
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
     await expect(page.getByRole("button", { name: "Open note", exact: true })).toBeVisible();
     await expect(page.locator(".modal")).toHaveCount(0);
     expect(await page.evaluate(() => [document.body.dataset.strayClicks, document.body.dataset.strayDoubleClicks])).toEqual([undefined, undefined]);

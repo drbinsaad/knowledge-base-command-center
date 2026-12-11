@@ -5469,7 +5469,9 @@ export class EntVaultCommandCenterView extends ItemView {
     if (this.compactClickGuardCleanup) return;
     const root = this.contentEl;
     const ignorePointer = (event: MouseEvent): void => {
-      if (event.detail === 0 || !this.isCompactInspectorLayout() || Date.now() >= this.compactClickGuardUntil) return;
+      if (!this.isCompactInspectorLayout() || Date.now() >= this.compactClickGuardUntil) return;
+      // A new single click or keyboard activation ends the guard: only the rest of the double-click is dropped.
+      if (event.detail < 2) { this.compactClickGuardUntil = 0; return; }
       event.preventDefault();
       event.stopPropagation();
     };

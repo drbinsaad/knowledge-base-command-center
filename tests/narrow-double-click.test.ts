@@ -3,7 +3,7 @@ import test from "node:test";
 import { EntVaultCommandCenterView } from "../src/view.ts";
 
 for (const compact of [true, false]) {
-  test(`T32 compact=${compact}: suppress only pointer clicks after title selection for 500 ms`, () => {
+  test(`T32 compact=${compact}: suppress only double-click follow-ups after title selection for 500 ms`, () => {
     const root = new EventTarget();
     let renders = 0;
     let now = 1000;
@@ -31,14 +31,21 @@ for (const compact of [true, false]) {
       assert.equal(renders, compact ? 1 : 0);
       assert.equal(click("click", 2), compact);
       assert.equal(click("dblclick", 2), compact);
-      assert.equal(click("click", 0), false, "keyboard activation works immediately");
+      assert.equal(click("click", 0), false, "keyboard activation works immediately and ends the guard");
+      assert.equal(click("click", 2), false, "nothing is dropped after the guard ended");
+      const rearm = (): void => { view.mobileInspectorOpen = false; view.selectRecord("Research/Example.md", { detail: 1 } as MouseEvent); };
+      rearm();
+      assert.equal(click("click", 1), false, "a deliberate single tap works immediately");
+      assert.equal(click("click", 2), false, "a single tap ends the guard");
+      rearm();
       now += 499;
-      assert.equal(click("click", 1), compact);
-      now += 1;
-      assert.equal(click("click", 1), false, "ordinary tap works after the protection window");
+      assert.equal(click("click", 2), compact);
+      rearm();
+      now += 500;
+      assert.equal(click("click", 2), false, "protection ends after the double-click window");
       view.mobileInspectorOpen = false;
       view.selectRecord("Research/Other.md", { detail: 0 } as MouseEvent);
-      assert.equal(click("click", 1), false, "keyboard selection does not arm pointer protection");
+      assert.equal(click("click", 2), false, "keyboard selection does not arm pointer protection");
     } finally { Date.now = originalNow; }
   });
 }

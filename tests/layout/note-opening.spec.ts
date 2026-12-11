@@ -34,7 +34,6 @@ async function openScene(page: Page, width: number, height: number) {
   await expect(row).toBeVisible();
   await row.tap();
   await expect(page.getByRole("button", { name: "Open note", exact: true })).toBeVisible();
-  await page.waitForTimeout(550); // Allow the compact title double-click guard to expire.
 }
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { kbccNoteOpening: NoteOpeningHarness }).kbccNoteOpening.state());
