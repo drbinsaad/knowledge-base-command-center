@@ -1,6 +1,23 @@
-# 0.27.3 device and Sync smoke record
+# 0.28.0 device and Sync smoke record
 
-Active candidate: 0.27.3 Note opening and damaged data file. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.3-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+Active candidate: 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings. Physical iPhone/iPad, native touch/keyboard, VoiceOver, controlled two-device Sync and a real quit of the Obsidian app are **Unverified — Unexecuted**. Publication depends on a [maintainer-authorized waiver for 0.28.0 only](0.28.0-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+
+| Flow | Pass criteria | Physical result |
+| --- | --- | --- |
+| Link and commands | `obsidian://kbcc-open` opens one KBCC tab in front; Open inbox and Open index work; every toolbar command shows an icon. | Unexecuted |
+| Optional settings | New tab buttons and Short command names work when on, leave nothing behind when off, and stay on the device that set them. | Unexecuted |
+| Already open note | An already open note's own tab comes to the front under all three Open notes choices. | Unexecuted |
+| Phone layout | Long titles use the full width; no blank band above the bottom bar; a double-tap on a title activates nothing underneath. | Unexecuted |
+| Import and settings | An import dialog cannot be dismissed while it runs; typed settings text survives sending the app to the background and quitting. | Unexecuted |
+| Native input | Keyboard, VoiceOver, large text, safe areas and orientation keep these flows usable. | Unexecuted |
+| Two-device Sync | Per-device settings stay local; organization data settles safely; unsupported data remains read-only. | Unexecuted |
+| Update news | 0.27.3 upgrade displays 0.28.0 highlights once with its exact release link. | Unexecuted |
+
+The Mac-app checks named in the release evidence used a synthetic vault on desktop Obsidian; they and the automated gates do not execute these physical rows.
+
+## Historical 0.27.3 device and Sync smoke record
+
+Historical candidate: 0.27.3 Note opening and damaged data file. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [fresh maintainer-authorized waiver](0.27.3-iphone.md). This is not a physical-device Pass. No historical approval is reused.
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |

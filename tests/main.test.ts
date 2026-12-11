@@ -8540,7 +8540,7 @@ test("main-page shortcuts preserve commands, show icons, and reject URL data", a
     Object.assign(plugin.app.metadataCache, { on: () => ({ unsubscribe: () => {} }) });
     Object.assign(plugin.app.workspace, { onLayoutReady: () => {}, getLeavesOfType: () => [] });
     Object.assign(plugin, {
-      manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.27.3" },
+      manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.28.0" },
       addCommand: (command: Command) => { commands.push(command); return command; },
       registerObsidianProtocolHandler: (action: string, handler: (parameters: Record<string, string>) => unknown) => {
         handlers.set(action, handler);
@@ -17006,7 +17006,7 @@ test("new tab integration defaults off, preserves command IDs and stops on unloa
     iterateAllLeaves: (callback: (leaf: unknown) => void) => callback({ view: { getViewType: () => "empty", containerEl: root } }),
   });
   Object.assign(plugin, {
-    manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.27.3" },
+    manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.28.0" },
     addCommand: (command: Command) => { commands.push(command); return command; },
     registerObsidianProtocolHandler: () => {},
     register: (callback: () => void) => { cleanup.push(callback); },
