@@ -260,3 +260,92 @@ test("Library browsing counts notes and placeholders separately, with explicit C
   view.updateTabCountBadge(asHtmlElement(badge), "library:references");
   assert.equal(badge.getAttribute("aria-label"), "2 entries");
 });
+
+for (const creation of ["normal", "rescue", "quick"] as const) {
+  for (const finish of ["choose", "cancel", "new-submit", "new-cancel", "empty-submit", "empty-cancel", "failed-add", "gone-target"] as const) {
+    test(`T32 ${creation} creation waits for collection ${finish} before opening once`, async () => {
+      const { view, data, file } = harness();
+      const events: string[] = [];
+      const openDialogs = new Set<object>();
+      let releaseSave: (() => void) | undefined;
+      let deferSave = false;
+      Object.assign(view.plugin, {
+        saveViewState: async () => undefined,
+        setDirectIndexMembershipState: () => undefined,
+        getRecord: () => creation === "rescue" ? null : { path: file.path },
+        openFile: async () => { assert.equal(openDialogs.size, 0, "no collection dialog covers the opened note"); events.push("open"); },
+        mutate: async (_label: string, action: () => void) => {
+          if (deferSave) await new Promise<void>(resolve => { releaseSave = resolve; });
+          if (deferSave && finish === "failed-add") throw new Error("Synthetic save failure");
+          action();
+          if (deferSave) events.push("saved");
+        },
+      });
+      Object.assign(view, { reload: async () => undefined });
+      const captured: { form?: KnowledgeNoteModalOptions; picker?: CollectionPickerModal; prompt?: TextPromptModal } = {};
+      const classes = [KnowledgeNoteModal, CollectionPickerModal, TextPromptModal];
+      const originals = classes.map(ctor => Object.getOwnPropertyDescriptor(ctor.prototype, "open"));
+      KnowledgeNoteModal.prototype.open = function () { captured.form = (this as unknown as { options: KnowledgeNoteModalOptions }).options; };
+      CollectionPickerModal.prototype.open = function () { captured.picker = this; openDialogs.add(this); this.close = () => close(this); };
+      TextPromptModal.prototype.open = function () { captured.prompt = this; openDialogs.add(this); this.close = () => close(this); };
+      const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
+      // The runtime host stub has no close lifecycle; model Obsidian's onClose hook explicitly.
+      const close = (modal: object) => { openDialogs.delete(modal); (modal as { onClose?: () => void }).onClose?.(); };
+      try {
+        if (finish.startsWith("empty")) data.collections = [];
+        if (creation === "quick") (view as unknown as { startQuickCreateNote(): void }).startQuickCreateNote();
+        else (view as unknown as { startCreateKnowledgeNote(): void }).startCreateKnowledgeNote();
+        assert.ok(captured.form);
+        await captured.form.onSubmit({ ...captured.form.initial, addToCollection: true });
+        assert.ok(captured.picker || captured.prompt);
+        assert.deepEqual(events, [], "the new note stays closed while the collection dialog is open");
+        deferSave = true;
+        if (finish === "choose" || finish === "failed-add" || finish === "gone-target") {
+          assert.ok(captured.picker);
+          const target = captured.picker.getItems()[0];
+          if (finish === "gone-target") data.collections = [];
+          close(captured.picker); // SuggestModal closes before invoking the choice handler.
+          captured.picker.onChooseItem(target);
+          await settle();
+          assert.deepEqual(events, [], "the close hook must not finish a pending choice/save");
+          assert.ok(releaseSave);
+          releaseSave();
+        } else if (finish === "cancel") {
+          close(captured.picker!);
+        } else {
+          if (captured.picker) {
+            close(captured.picker);
+            (captured.picker as unknown as { onCreate(): void }).onCreate();
+          }
+          assert.ok(captured.prompt);
+          await settle();
+          assert.deepEqual(events, [], "handing off to New collection must not open the note");
+          if (finish.endsWith("submit")) {
+            const submission = (captured.prompt as unknown as { options: { onSubmit(title: string): Promise<void> } }).options.onSubmit("Reading");
+            await settle();
+            close(captured.prompt); // Closing during a save must still wait for the save.
+            await settle();
+            assert.deepEqual(events, []);
+            assert.ok(releaseSave);
+            releaseSave();
+            await submission;
+          } else close(captured.prompt);
+        }
+        await settle();
+        assert.deepEqual(events, finish === "choose" || finish === "gone-target" || finish.endsWith("submit") ? ["saved", "open"] : ["open"]);
+        if (finish === "choose") assert.ok(data.collections[0].subjects.includes(file.path));
+        if (finish.endsWith("submit")) assert.ok(data.collections.at(-1)?.subjects.includes(file.path));
+        if (captured.picker) close(captured.picker);
+        if (captured.prompt) close(captured.prompt);
+        await settle();
+        assert.equal(events.filter(event => event === "open").length, 1);
+      } finally {
+        classes.forEach((ctor, index) => {
+          const original = originals[index];
+          if (original) Object.defineProperty(ctor.prototype, "open", original);
+          else Reflect.deleteProperty(ctor.prototype, "open");
+        });
+      }
+    });
+  }
+}

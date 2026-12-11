@@ -6,7 +6,7 @@ Complete this checklist on a physical iPhone before tagging a release that chang
 
 Status: **Maintainer-authorized waiver for 0.27.3 only — Unverified — not executed on a physical iPhone or iPad.** On 11 December 2026 the maintainer wrote **“Publish 0.27.3”**, naming the scope and stating that physical iPhone/iPad testing, VoiceOver and two-device Sync stay untested. Automated checks and Mac-app checks supplement, but do not execute, these physical rows. See the [0.27.3 evidence](release-evidence/0.27.3-iphone.md). No earlier waiver is reused.
 
-1. On iPhone and iPad, show the Command Center, open a note from a Command Center window such as Manage index, and verify the note comes to the front with both New tab and Current tab opening.
+1. On iPhone and iPad, show the Command Center, open a note from a Command Center window such as Manage index, and verify the note comes to the front with both New tab and Last note tab opening.
 2. With a damaged plugin data file and an automatic backup present, start the plugin and verify the organization is restored and a dated copy of the damaged file is kept. Use a synthetic vault only.
 3. With a damaged plugin data file and no usable backup, verify the plugin stays read-only with a message, writes nothing over the damaged file and keeps a dated copy.
 4. Verify Sync, read-only and newer-data protection across two devices after a restore from the automatic backup, including delayed delivery and restart.
