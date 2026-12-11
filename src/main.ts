@@ -190,6 +190,7 @@ import { QuickAppendModal } from "./follow-up-modal";
 import { createOpenedBaseGuard, SetupReviewOutdatedError, VaultFilePickerModal, type SetupInboxEffects, type WorkspaceSetupValue } from "./modals";
 import {
   ATTACHMENT_PROTOCOL_ACTIONS,
+  MAIN_PAGE_PROTOCOL_ACTIONS,
   createQuickEntryCommands,
   privacySafeFixedActionRequest,
   privacySafeQuickEntryRequest,
@@ -870,10 +871,12 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       const currentPath = this.app.workspace.getActiveFile()?.path;
       void this.withView((view) => view.openQuickEntry(currentPath));
     });
-    this.addCommand({ id: "open-workspace", name: "Open main page", callback: () => this.run(() => this.activateView()) });
+    this.addCommand({ id: "open-workspace", name: "Open main page", icon: "library-big", callback: () => this.run(() => this.activateView()) });
+    this.addCommand({ id: "open-inbox", name: "Open inbox", icon: "inbox", callback: () => void this.withView((view) => view.openMainTab("inbox")) });
+    this.addCommand({ id: "open-index", name: "Open index", icon: "library", callback: () => void this.withView((view) => view.openMainTab("curriculum")) });
     this.addCommand({ id: "run-setup-again", name: "Run setup again…", icon: "settings-2", callback: () => this.runSetupAgain() });
-    this.addCommand({ id: "add-or-create", name: "Add or create…", callback: () => void this.withView((view) => view.openAddActions()) });
-    this.addCommand({ id: "manage-knowledge-index", name: "Manage index…", callback: () => void this.withView((view) => view.openIndexManager()) });
+    this.addCommand({ id: "add-or-create", name: "Add or create…", icon: "circle-plus", callback: () => void this.withView((view) => view.openAddActions()) });
+    this.addCommand({ id: "manage-knowledge-index", name: "Manage index…", icon: "library", callback: () => void this.withView((view) => view.openIndexManager()) });
     this.addCommand({
       id: "organize-vault-notes",
       name: "Organize notes…",
@@ -935,7 +938,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         return true;
       },
     });
-    this.addCommand({ id: "open-taxonomy-health", name: "Check names and structure for problems", callback: () => new TaxonomyHealthModal(this).open() });
+    this.addCommand({ id: "open-taxonomy-health", name: "Check names and structure for problems", icon: "search-check", callback: () => new TaxonomyHealthModal(this).open() });
     this.addCommand({ id: "open-sync-recovery-center", name: "Check sync and backup status", icon: "shield-check", callback: () => new SyncRecoveryCenterModal(this).open() });
     const currentUpdateAnnouncement = updateAnnouncementForVersion(this.manifest.version);
     if (currentUpdateAnnouncement) {
@@ -952,19 +955,20 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       icon: "trash-2",
       callback: () => new ClearDeviceLocalDataModal(this).open(),
     });
-    this.addCommand({ id: "new-knowledge-base", name: "New knowledge base…", callback: () => new CreateKnowledgeBaseModal(this).open() });
-    this.addCommand({ id: "switch-knowledge-base", name: "Switch knowledge base…", callback: () => new ManageKnowledgeBasesModal(this).open() });
-    this.addCommand({ id: "manage-knowledge-bases", name: "Manage knowledge bases…", callback: () => new ManageKnowledgeBasesModal(this).open() });
-    this.addCommand({ id: "manage-libraries", name: "Manage libraries…", callback: () => new ManageLibrariesModal(this, () => void this.refreshViews()).open() });
-    this.addCommand({ id: "export-import-center", name: "Back up, export, or import…", callback: () => void this.withView((view) => view.openPortabilityCenter()) });
-    this.addCommand({ id: "portfolio-transfer-center", name: "Export or import several knowledge bases…", callback: () => new PortfolioTransferModal(this).open() });
-    this.addCommand({ id: "create-knowledge-note", name: "Create note…", callback: () => void this.withView((view) => {
+    this.addCommand({ id: "new-knowledge-base", name: "New knowledge base…", icon: "book-plus", callback: () => new CreateKnowledgeBaseModal(this).open() });
+    this.addCommand({ id: "switch-knowledge-base", name: "Switch knowledge base…", icon: "arrow-left-right", callback: () => new ManageKnowledgeBasesModal(this).open() });
+    this.addCommand({ id: "manage-knowledge-bases", name: "Manage knowledge bases…", icon: "book-copy", callback: () => new ManageKnowledgeBasesModal(this).open() });
+    this.addCommand({ id: "manage-libraries", name: "Manage libraries…", icon: "book-open", callback: () => new ManageLibrariesModal(this, () => void this.refreshViews()).open() });
+    this.addCommand({ id: "export-import-center", name: "Back up, export, or import…", icon: "archive", callback: () => void this.withView((view) => view.openPortabilityCenter()) });
+    this.addCommand({ id: "portfolio-transfer-center", name: "Export or import several knowledge bases…", icon: "package", callback: () => new PortfolioTransferModal(this).open() });
+    this.addCommand({ id: "create-knowledge-note", name: "Create note…", icon: "file-plus-2", callback: () => void this.withView((view) => {
       if (this.isClinicalMode()) view.startCreateKnowledgeNote();
       else view.openQuickCreateNoteForm();
     }) });
     this.addCommand({
       id: "attach-file-to-current-note",
       name: "Attach file to current note…",
+      icon: "paperclip",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!(file instanceof TFile)
@@ -995,6 +999,12 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     };
     for (const command of createQuickEntryCommands(quickEntryHandlers)) this.addCommand(command);
 
+    for (const action of MAIN_PAGE_PROTOCOL_ACTIONS) {
+      this.registerObsidianProtocolHandler(action, (parameters) => {
+        if (!privacySafeFixedActionRequest(parameters, action)) return;
+        this.run(() => this.activateView());
+      });
+    }
     for (const action of QUICK_ENTRY_PROTOCOL_ACTIONS) {
       this.registerObsidianProtocolHandler(action, (parameters) => {
         // Only Obsidian's intrinsic action field is accepted. Any query field
@@ -1036,6 +1046,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "create-topic-proposal",
       name: "Create topic proposal in inbox",
+      icon: "inbox",
       checkCallback: (checking) => {
         if (!this.isClinicalMode()) return false;
         if (!checking) void this.withView((view) => view.startCreateProposal());
@@ -1045,6 +1056,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "add-current-note-to-collection",
       name: "Add current note to a collection",
+      icon: "folder-input",
       callback: () => {
         const path = this.app.workspace.getActiveFile()?.path;
         void this.withView((view) => view.startAddCurrentNote(path));
@@ -1053,6 +1065,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "promote-active-topic-proposal",
       name: "Promote active topic proposal…",
+      icon: "arrow-big-up",
       checkCallback: (checking) => {
         if (!this.isClinicalMode()) return false;
         const file = this.app.workspace.getActiveFile();
@@ -1065,6 +1078,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "edit-active-canonical-placement",
       name: "Edit active canonical topic placement…",
+      icon: "move",
       checkCallback: (checking) => {
         if (!this.isClinicalMode() || !this.data.settings.enableAdvancedCanonicalActions) return false;
         const file = this.app.workspace.getActiveFile();
@@ -1077,6 +1091,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "create-canonical-topic-advanced",
       name: "Create canonical topic (advanced)…",
+      icon: "badge-plus",
       checkCallback: (checking) => {
         if (!this.isClinicalMode() || !this.data.settings.enableAdvancedCanonicalActions) return false;
         if (!checking) void this.withView((view) => view.startCreateCanonical());
@@ -1086,6 +1101,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "undo-personal-organization",
       name: "Undo last organization change in this base",
+      icon: "undo-2",
       checkCallback: (checking) => {
         if (this.data.undoStack.length === 0) return false;
         if (!checking) this.run(() => this.undo());
@@ -1095,6 +1111,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.addCommand({
       id: "redo-personal-organization",
       name: "Redo last organization change",
+      icon: "redo-2",
       checkCallback: (checking) => {
         if (this.data.redoStack.length === 0) return false;
         if (!checking) this.run(() => this.redo());

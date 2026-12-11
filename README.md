@@ -197,7 +197,7 @@ Every active Library also gets its own **Open Library: …** global command, usa
 
 The plugin installs no default key combinations — choose your own under **Settings → Hotkeys**. On iPhone or iPad, open **Settings → Mobile → Manage toolbar options**, scroll to the bottom, choose **Add global command**, then search for and select **Quick entry…**, another focused command, or an **Open Library: …** command.
 
-Ten fixed action-only URLs are available for Apple Shortcuts: `obsidian://kbcc-quick-entry`, `kbcc-create-subject`, `kbcc-create-heading`, `kbcc-create-subheading`, `kbcc-create-note`, `kbcc-add-current-note`, `kbcc-add-existing-note`, `kbcc-quick-append-current`, `kbcc-quick-append-existing`, and `kbcc-attach-current`. They carry no data and reject every query parameter — see [Apple Shortcuts](#apple-shortcuts) below.
+Eleven fixed action-only URLs are available for Apple Shortcuts: `obsidian://kbcc-open`, `obsidian://kbcc-quick-entry`, `kbcc-create-subject`, `kbcc-create-heading`, `kbcc-create-subheading`, `kbcc-create-note`, `kbcc-add-current-note`, `kbcc-add-existing-note`, `kbcc-quick-append-current`, `kbcc-quick-append-existing`, and `kbcc-attach-current`. They carry no data and reject every query parameter — see [Apple Shortcuts](#apple-shortcuts) below.
 
 ### Quick append follow-up notes
 
@@ -312,10 +312,11 @@ Copy the ones you want into your vault, set **Templates folder** in settings, th
 
 ## Apple Shortcuts
 
-The plugin exposes ten fixed Obsidian URL actions. An Apple Shortcut with a single **Open URLs** action can put any of them on your Home Screen, in the share sheet, or on Back Tap.
+The plugin exposes eleven fixed Obsidian URL actions. An Apple Shortcut with a single **Open URLs** action can put any of them on your Home Screen, in the share sheet, or on Back Tap.
 
 | URL | Opens |
 | --- | --- |
+| `obsidian://kbcc-open` | The KBCC main page only (no form opens) |
 | `obsidian://kbcc-quick-entry` | The Quick entry hub |
 | `obsidian://kbcc-create-subject` | Create a **No note** subject |
 | `obsidian://kbcc-create-heading` | Create a heading |

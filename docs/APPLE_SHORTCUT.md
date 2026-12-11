@@ -1,13 +1,14 @@
 # Apple Shortcuts guide
 
-Knowledge Base Command Center registers ten fixed Obsidian URL actions. Each one opens exactly one flow inside Obsidian and carries no data. Because they are plain `obsidian://` URLs, an Apple Shortcut can open any of them from the Home Screen, the share sheet, Back Tap, a widget, or a Mac menu bar item.
+Knowledge Base Command Center registers eleven fixed Obsidian URL actions. Each one opens exactly one flow inside Obsidian and carries no data. Because they are plain `obsidian://` URLs, an Apple Shortcut can open any of them from the Home Screen, the share sheet, Back Tap, a widget, or a Mac menu bar item.
 
 Nothing here requires an add-on, an account, or a network connection. The plugin makes no request of any kind when a URL is opened.
 
-## The ten URLs
+## The eleven URLs
 
 | URL | What it opens |
 | --- | --- |
+| `obsidian://kbcc-open` | The KBCC main page only (no form opens) |
 | `obsidian://kbcc-quick-entry` | The Quick entry hub for the active knowledge base. |
 | `obsidian://kbcc-create-subject` | Create a portable **No note** subject. |
 | `obsidian://kbcc-create-heading` | Create an Index group, Collection heading, or Library heading. |

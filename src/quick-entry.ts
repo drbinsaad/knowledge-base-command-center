@@ -7,6 +7,8 @@ import type { Command } from "obsidian";
  */
 export const QUICK_ENTRY_PROTOCOL_ACTIONS = ["kbcc-quick-entry"] as const;
 export type QuickEntryProtocolAction = typeof QUICK_ENTRY_PROTOCOL_ACTIONS[number];
+/** Open only the main page; no query data is accepted. */
+export const MAIN_PAGE_PROTOCOL_ACTIONS = ["kbcc-open"] as const;
 export const QUICK_ENTRY_FOCUSED_PROTOCOL_ACTIONS = [
   "kbcc-create-subject",
   "kbcc-create-heading",

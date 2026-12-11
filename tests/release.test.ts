@@ -191,6 +191,7 @@ test("public repository metadata is present", async () => {
   assert.match(recoveryGuide, /prerequisite write[^.]*Sync-generation fence fails, no primary or compensating write is attempted/iu);
   assert.doesNotMatch(readme, /Every save maintains a parseable twin of the last successfully committed `data\.json`/u);
   assert.doesNotMatch(recoveryGuide, /safety twin of the last successfully committed plugin state/iu);
+  assert.match(readme, /obsidian:\/\/kbcc-open/);
   assert.match(readme, /obsidian:\/\/kbcc-quick-entry/);
   assert.match(readme, /obsidian:\/\/kbcc-create-subject/);
   assert.match(readme, /obsidian:\/\/kbcc-create-heading/);

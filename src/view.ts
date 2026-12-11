@@ -3590,6 +3590,10 @@ export class EntVaultCommandCenterView extends ItemView {
     return collection ? `Collection: ${collection.title}` : "Collection unavailable";
   }
 
+  async openMainTab(tab: "inbox" | "curriculum"): Promise<void> {
+    await this.changeTab(tab, true);
+  }
+
   async openLibrary(libraryId: string): Promise<void> {
     const library = this.plugin.getLibrary(libraryId);
     if (!library || library.archivedAt !== null) {
