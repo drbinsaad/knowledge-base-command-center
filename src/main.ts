@@ -870,12 +870,21 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   /** Show "KBCC: …" instead of the long public name in the command list, on this device. */
   setShortCommandNames(on: boolean): void {
     this.shortCommandNames = on;
-    this.app.saveLocalStorage?.(SHORT_COMMAND_NAMES_KEY, on || null);
     for (const command of this.ownCommands.values()) renameCommandPrefix(command, this.manifest.name, on);
+    try {
+      this.app.saveLocalStorage?.(SHORT_COMMAND_NAMES_KEY, on || null);
+    } catch {
+      // Still applied for this session; only the next start falls back to off.
+      console.warn("KBCC could not save Short command names on this device");
+    }
   }
 
   async onload(): Promise<void> {
-    this.shortCommandNames = this.app.loadLocalStorage?.(SHORT_COMMAND_NAMES_KEY) === true;
+    try {
+      this.shortCommandNames = this.app.loadLocalStorage?.(SHORT_COMMAND_NAMES_KEY) === true;
+    } catch {
+      this.shortCommandNames = false;
+    }
     this.activateAppWriteBarrier();
     this.loadSyncRecoveryLocalState();
     this.loadVaultRenameJournal();

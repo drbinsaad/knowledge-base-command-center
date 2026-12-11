@@ -47,7 +47,7 @@ function loadedPlugin(local: Map<string, unknown>) {
   const plugin = new EntVaultCommandCenterPlugin(app as never, MANIFEST as never);
   (plugin as unknown as { loadedData: unknown }).loadedData = { settings: { workspaceMode: "generic", setupComplete: true } };
   Object.assign(plugin, { registerObsidianProtocolHandler: () => {} });
-  return plugin as EntVaultCommandCenterPlugin & { setShortCommandNames(on: boolean): void };
+  return plugin as EntVaultCommandCenterPlugin & { setShortCommandNames(on: boolean): void; getShortCommandNames(): boolean };
 }
 
 const names = (registry: Map<string, Command>) => [...registry.values()].map((command) => command.name);
@@ -146,4 +146,28 @@ test("an odd saved value loads as off, and nothing is added to data.json", async
     plugin.onunload();
   }
   assert.equal((migrateData(null).settings as unknown as Record<string, unknown>).shortCommandNames, undefined);
+});
+
+test("an unreadable saved value starts KBCC normally with the switch off", async (t) => {
+  const registry = useHostAddCommand(t);
+  const plugin = loadedPlugin(new Map());
+  Object.assign(plugin.app, { loadLocalStorage: () => { throw new Error("storage unavailable"); } });
+  await plugin.onload();
+  assert.ok(registry.size >= 40);
+  for (const name of names(registry)) assert.ok(name.startsWith(`${LONG}: `), name);
+  plugin.onunload();
+});
+
+test("a failed save still renames the commands for this session, without an error", async (t) => {
+  const registry = useHostAddCommand(t);
+  const plugin = loadedPlugin(new Map());
+  await plugin.onload();
+  Object.assign(plugin.app, { saveLocalStorage: () => { throw new Error("storage full"); } });
+  const warn = t.mock.method(console, "warn", () => {});
+  assert.doesNotThrow(() => plugin.setShortCommandNames(true));
+  assert.equal(plugin.getShortCommandNames(), true);
+  for (const name of names(registry)) assert.ok(name.startsWith("KBCC: "), name);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.doesNotMatch(String(warn.mock.calls[0]?.arguments.join(" ")), /storage full/, "fixed label only");
+  plugin.onunload();
 });
