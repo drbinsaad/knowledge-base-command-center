@@ -165,6 +165,11 @@ export class PortfolioTransferModal extends Modal {
     super.close();
   }
 
+  /** Host hook when a pop-out window is going away: the modal must close. */
+  onWindowClose(): void {
+    this.closeNow();
+  }
+
   private render(): void {
     const scrollTop = this.panelEl?.scrollTop ?? 0;
     this.panelEl = null;

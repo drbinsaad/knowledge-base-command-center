@@ -293,6 +293,11 @@ export class ExportImportCenterModal extends Modal {
     super.close();
   }
 
+  /** Host hook when a pop-out window is going away: the modal must close. */
+  onWindowClose(): void {
+    this.closeNow();
+  }
+
   onClose(): void {
     this.centerOpen = false;
     const viewWindow = modalOwnerWindow(this.contentEl);

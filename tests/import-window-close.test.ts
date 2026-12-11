@@ -211,3 +211,20 @@ test("portfolio transfer still closes itself when a running apply completes", as
   assert.deepEqual(applied, ["apply"]);
   assert.equal(hostClosed.has(modal), true);
 });
+
+test("both windows still close when their pop-out window goes away mid-action", () => {
+  // Host 1.15.1: a pop-out's pagehide calls modal.onWindowClose(), whose base
+  // version is close(). The window is gone, so the modal must really close.
+  const pageHide = (modal: HostModal & { onWindowClose?(): void }): void => {
+    if (typeof modal.onWindowClose === "function") modal.onWindowClose();
+    else modal.close();
+  };
+  const { center, completions } = portabilityHarness("import");
+  pageHide(center);
+  assert.equal(hostClosed.has(center), true);
+  assert.deepEqual(completions, [false], "the completion report is still sent once");
+  const { modal } = portfolioHarness([]);
+  modal.busy = "apply";
+  pageHide(modal);
+  assert.equal(hostClosed.has(modal), true);
+});
