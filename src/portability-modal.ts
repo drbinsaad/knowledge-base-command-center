@@ -271,12 +271,14 @@ export class ExportImportCenterModal extends Modal {
     this.render();
   }
 
+  private closingFromAction = false;
+
   /**
    * The host's X, Escape and outside click all end here. While an action runs,
    * keep the window open so its result and undo summary are not lost.
    */
   override close(): void {
-    if (this.busyAction) {
+    if (this.busyAction && !this.closingFromAction) {
       new Notice("Wait for the current export or import to finish.");
       return;
     }
@@ -290,7 +292,12 @@ export class ExportImportCenterModal extends Modal {
 
   /** The window's own close at the end of a running action. */
   private closeNow(): void {
-    super.close();
+    this.closingFromAction = true;
+    try {
+      this.close();
+    } finally {
+      this.closingFromAction = false;
+    }
   }
 
   /** Host hook when a pop-out window is going away: the modal must close. */

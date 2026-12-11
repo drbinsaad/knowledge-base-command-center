@@ -143,12 +143,14 @@ export class PortfolioTransferModal extends Modal {
     this.modalEl.removeClass("is-virtual-keyboard-open");
   }
 
+  private closingFromAction = false;
+
   /**
    * The host's X, Escape and outside click all end here. While an action runs,
    * keep the window open so its result is not lost.
    */
   override close(): void {
-    if (this.busy) {
+    if (this.busy && !this.closingFromAction) {
       new Notice("Wait for the current portfolio action to finish.");
       return;
     }
@@ -162,7 +164,12 @@ export class PortfolioTransferModal extends Modal {
 
   /** The window's own close at the end of a running action. */
   private closeNow(): void {
-    super.close();
+    this.closingFromAction = true;
+    try {
+      this.close();
+    } finally {
+      this.closingFromAction = false;
+    }
   }
 
   /** Host hook when a pop-out window is going away: the modal must close. */
