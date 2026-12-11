@@ -109,6 +109,9 @@ test.describe("C01 wide mobile split targets", () => {
       await input.fill("Research");
       const clear = page.locator(".ent-cc-search-clear");
       await expect(clear).toBeVisible();
+      // Wait for the debounced search to settle before measuring or tapping controls.
+      await expect(page.locator(".ent-cc-topic-count")).toContainText("result");
+      await expect(page.locator(".ent-cc-search-pending, .ent-cc-search-base-group.is-stale")).toHaveCount(0);
       if (!(await page.locator(".ent-cc-workspace-options").evaluate((node) => (node as HTMLDetailsElement).open))) await page.locator(".ent-cc-workspace-options > summary").tap();
       await expect.poll(() => page.locator(".ent-cc-workspace-options").evaluate((node) => (node as HTMLDetailsElement).open)).toBe(true);
       const measured = async (selector: string) => page.locator(selector).locator("visible=true").evaluateAll((nodes) => nodes.map((node) => {
@@ -171,9 +174,7 @@ test.describe("C01 wide mobile split targets", () => {
       expect(boxes.padEnd, "text must stop before the Clear target").toBeGreaterThanOrEqual(44);
       if (rtl) expect(Math.abs(boxes.clear.left - boxes.input.left)).toBeLessThanOrEqual(1);
       else expect(Math.abs(boxes.clear.right - boxes.input.right)).toBeLessThanOrEqual(1);
-      // Typing and Clear still work. Wait for the debounced search to settle first.
-      await expect(page.locator(".ent-cc-topic-count")).toContainText("result");
-      await expect(page.locator(".ent-cc-search-pending, .ent-cc-search-base-group.is-stale")).toHaveCount(0);
+      // Typing and Clear still work.
       await clickCentre(page, clear);
       await expect(input).toHaveValue("");
       await expect(input).toBeFocused();
