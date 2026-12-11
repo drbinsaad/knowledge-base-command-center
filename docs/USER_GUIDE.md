@@ -570,6 +570,7 @@ The ENT preset also exposes safety-badge display and optional advanced canonical
 ## Commands
 
 - Open main page
+  - Settings → Navigation and behavior → New tab buttons adds Knowledge base and Quick entry to Obsidian’s New tab page; it is off by default, applies only to this device, and adds nothing if Obsidian changes the page.
 - Open inbox
 - Open index
 - Run setup again…

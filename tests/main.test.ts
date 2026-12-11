@@ -16988,3 +16988,56 @@ test("IP07 worker-owned normalization survives a refused settings save during it
   const saved = plugin.savedData.at(-1) as PluginStore;
   assert.deepEqual(semanticPluginDataProjection(plugin.data), semanticPluginDataProjection(saved.bases[0].data));
 });
+
+
+test("new tab integration defaults off, preserves command IDs and stops on unload", async () => {
+  const { plugin } = pluginWithFiles({ settings: { workspaceMode: "ent-clinical", setupComplete: true } }, [], {});
+  const commands: Command[] = [];
+  const cleanup: Array<() => void> = [];
+  const { document } = createFakeDom();
+  const root = document.body.createDiv();
+  const list = root.createDiv({ cls: "empty-state" }).createDiv({ cls: "empty-state-container" }).createDiv({ cls: "empty-state-action-list" });
+  const host = list.createDiv({ cls: "empty-state-action", text: "New note" });
+  Object.assign(plugin.app, { loadLocalStorage: () => null });
+  Object.assign(plugin.app.vault, { on: () => ({ unsubscribe: () => {} }) });
+  Object.assign(plugin.app.metadataCache, { on: () => ({ unsubscribe: () => {} }) });
+  Object.assign(plugin.app.workspace, {
+    onLayoutReady: () => {}, getLeavesOfType: () => [],
+    iterateAllLeaves: (callback: (leaf: unknown) => void) => callback({ view: { getViewType: () => "empty", containerEl: root } }),
+  });
+  Object.assign(plugin, {
+    manifest: { id: "ent-vault-command-center", name: "Knowledge Base Command Center", version: "0.27.3" },
+    addCommand: (command: Command) => { commands.push(command); return command; },
+    registerObsidianProtocolHandler: () => {},
+    register: (callback: () => void) => { cleanup.push(callback); },
+  });
+  await plugin.onload();
+  assert.equal(plugin.newTabButtons.enabled, false);
+  assert.deepEqual(list.children, [host]);
+  assert.equal(root.querySelectorAll(".kbcc-new-tab-action").length, 0);
+  const existingIds = [
+      "open-workspace", "run-setup-again", "add-or-create",
+      "manage-knowledge-index", "organize-vault-notes", "organize-current-note",
+      "show-current-note-memberships", "undo-last-note-organizer-batch", "redo-last-note-organizer-batch",
+      "open-placeholder-resolution-queue", "resolve-next-imported-placeholder", "review-legacy-index-source",
+      "open-taxonomy-health", "open-sync-recovery-center", "open-whats-new",
+      "clear-device-local-data", "new-knowledge-base", "switch-knowledge-base",
+      "manage-knowledge-bases", "manage-libraries", "export-import-center",
+      "portfolio-transfer-center", "create-knowledge-note", "attach-file-to-current-note",
+      "undo-last-quick-append", "create-topic-proposal", "add-current-note-to-collection",
+      "promote-active-topic-proposal", "edit-active-canonical-placement", "create-canonical-topic-advanced",
+      "undo-personal-organization", "redo-personal-organization", "quick-entry",
+      "quick-create-subject", "quick-create-heading", "quick-create-subheading",
+      "quick-create-note", "quick-add-current-note", "quick-add-existing-note",
+      "quick-append-current-note", "quick-append-existing-note",
+    ];
+  assert.deepEqual(commands.map(command => command.id).sort(), [
+    ...existingIds, "open-inbox", "open-index", ...plugin.getLibraries().map(library => `open-library-${library.id}`),
+  ].sort());
+  let stopped = 0;
+  plugin.newTabButtons.stop = () => { stopped++; };
+  plugin.onunload();
+  // Obsidian's Component unload runs its registered cleanup callbacks.
+  cleanup.forEach(callback => callback());
+  assert.equal(stopped, 1);
+});
