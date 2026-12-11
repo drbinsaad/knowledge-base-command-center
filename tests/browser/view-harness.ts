@@ -307,6 +307,8 @@ const plugin = {
   getRecord: (path: string) => currentRecords().find((item) => item.path === path),
   getVaultId: () => "browser-synthetic-vault",
   librarySubjectCount: (id: string) => records.filter((item) => item.libraryId === id).length,
+  getShortCommandNames: () => false,
+  setShortCommandNames: () => {},
   getIndexCandidateFiles: () => placeholderLinkScenario ? placeholderLinkFiles : files,
   suggestedIndexGroup: () => "Airway",
   getIndexGroups: () => ["Airway"],

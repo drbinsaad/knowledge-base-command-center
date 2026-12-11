@@ -1,5 +1,5 @@
 import { NewTabButtons } from "./new-tab-buttons";
-import { MarkdownView, normalizePath, Notice, parseYaml, Platform, Plugin, setIcon, TFile, TFolder, type Menu, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
+import { MarkdownView, normalizePath, Notice, parseYaml, Platform, Plugin, setIcon, TFile, TFolder, type Command, type Menu, type TAbstractFile, type WorkspaceLeaf } from "obsidian";
 import {
   attachmentCollisionKey,
   attachmentFileName,
@@ -301,6 +301,7 @@ import {
   type SyncRecoveryLocalState,
 } from "./sync-recovery";
 import { ClearDeviceLocalDataModal, SyncRecoveryCenterModal } from "./sync-recovery-modal";
+import { renameCommandPrefix, SHORT_COMMAND_NAMES_KEY } from "./short-command-names";
 import type { RecoveryRestoreIntent } from "./recovery-copy";
 import { RecoveryCopyModal, pickRecoveryFile, type RecoveryApplyResult, type RecoveryDestination } from "./recovery-copy-modal";
 import { discoverRecoveryCopies, loadRecoveryCopy, recoverySourceUnchanged, type RecoveryCandidate, type RecoveryHost } from "./recovery-discovery";
@@ -849,15 +850,44 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   private lastFollowUpUndo: { expiresAt: number; file: TFile; undo: FollowUpUndoMetadata } | null = null;
   private readonly libraryCommandNames = new Map<string, string>();
   private settingsTab: EntCommandCenterSettingsTab | null = null;
+  /** KBCC's own command objects as the host returned them, by id (T33). */
+  private readonly ownCommands = new Map<string, Command>();
+  private shortCommandNames = false;
   private updateAnnouncementHandled = false;
   private activeUpdateAnnouncementModal: UpdateAnnouncementModal | null = null;
   private activeLegacyIndexReviewModal: LegacyIndexReviewModal | null = null;
   private activeLegacyIndexReviewBaseId = "";
   dataCompatibilityWarning = "";
 
+  override addCommand(command: Command): Command {
+    const added = super.addCommand(command);
+    this.ownCommands.set(added?.id, added);
+    renameCommandPrefix(added, this.manifest.name, this.shortCommandNames);
+    return added;
+  }
+
+  getShortCommandNames(): boolean { return this.shortCommandNames; }
+
+  /** Show "KBCC: …" instead of the long public name in the command list, on this device. */
+  setShortCommandNames(on: boolean): void {
+    this.shortCommandNames = on;
+    for (const command of this.ownCommands.values()) renameCommandPrefix(command, this.manifest.name, on);
+    try {
+      this.app.saveLocalStorage?.(SHORT_COMMAND_NAMES_KEY, on || null);
+    } catch {
+      // Still applied for this session; only the next start falls back to off.
+      console.warn("KBCC could not save Short command names on this device");
+    }
+  }
+
   newTabButtons!: NewTabButtons;
 
   async onload(): Promise<void> {
+    try {
+      this.shortCommandNames = this.app.loadLocalStorage?.(SHORT_COMMAND_NAMES_KEY) === true;
+    } catch {
+      this.shortCommandNames = false;
+    }
     this.activateAppWriteBarrier();
     this.loadSyncRecoveryLocalState();
     this.loadVaultRenameJournal();
@@ -1296,6 +1326,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // still accepted. Everything requested after this line is refused.
     this.settingsTab?.flushTextDraftBeforeUnload();
     this.unloaded = true;
+    for (const command of this.ownCommands.values()) renameCommandPrefix(command, this.manifest.name, false);
     this.dismissActiveNoteOrganizer();
     const hadActiveUpdateAnnouncement = this.activeUpdateAnnouncementModal !== null;
     this.activeUpdateAnnouncementModal?.close();

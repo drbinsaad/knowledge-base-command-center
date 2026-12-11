@@ -812,7 +812,7 @@ export class EntVaultCommandCenterView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE; }
-  getDisplayText(): string { return "Knowledge base command center"; }
+  getDisplayText(): string { return "KBCC"; }
   getIcon(): string { return "library-big"; }
 
   async onOpen(): Promise<void> {
