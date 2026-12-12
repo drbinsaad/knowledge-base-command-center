@@ -2508,10 +2508,7 @@
 }
 
 .ent-cc-topic-editor .ent-cc-modal-footer {
-  position: sticky;
-  bottom: -4px;
-  z-index: 5;
-  margin: 8px -2px 0;
+  margin: 8px 0 0;
   padding: 12px 2px max(4px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--background-modifier-border);
   background: var(--modal-background, var(--background-primary));
@@ -2519,7 +2516,6 @@
 
 .ent-cc-knowledge-note-content > .ent-cc-modal-footer {
   position: relative;
-  bottom: auto;
   flex: 0 0 auto;
   margin-top: 0;
 }
@@ -3896,7 +3892,8 @@
 }
 
 /* Leave the footer its own row and at least one touch target for the scroller. */
-.ent-cc-modal:has(> .ent-cc-modal-body) {
+.ent-cc-modal:has(> .ent-cc-modal-body),
+.ent-cc-legacy-review-list {
   display: grid;
   grid-template-rows: minmax(44px, 1fr) auto;
 }
@@ -5229,11 +5226,10 @@
 
 .ent-cc-legacy-review-page {
   min-width: 0;
+  overflow-y: auto;
 }
 
 .ent-cc-legacy-review-pagination {
-  position: sticky;
-  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;

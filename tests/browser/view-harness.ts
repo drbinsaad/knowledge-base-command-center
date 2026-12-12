@@ -12,7 +12,10 @@ import type EntVaultCommandCenterPlugin from "../../src/main";
 import { EntVaultCommandCenterView } from "../../src/view";
 import { buildCurriculumTree, canonicalJsonString, childSubheadings, clonePersonalOrganization, createDefaultStore, createKnowledgeBaseEntry, migrateData, parseQuery, portablePlaceholderPath, restoreSnapshot, semanticEntryFingerprint, snapshotPersonal, type LayoutHeading, type LayoutSubheading, type VaultRecord } from "../../src/model";
 import { BoundedKnowledgeBaseSearchCollector } from "../../src/search";
-import { KnowledgeNoteModal, StringPickerModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
+import { KnowledgeNoteModal, StringPickerModal, TopicEditorModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
+import { DOMAIN_DEFINITIONS } from "../../src/model";
+import { QuickAppendModal } from "../../src/follow-up-modal";
+import { LegacyIndexReviewModal } from "../../src/legacy-index-review-modal";
 import { ExportImportCenterModal } from "../../src/portability-modal";
 import { PortfolioTransferModal } from "../../src/portfolio-modal";
 import { IndexManagerModal } from "../../src/index-manager";
@@ -814,7 +817,8 @@ const harness = {
   settingsSnapshot() { return settingsActions; },
   async close() { settingsTab?.hide(); settingsContainer?.remove(); organizer?.dismissImmediately(); openedModal?.close(); await view.onClose(); },
   openModal(kind: "note" | "setup" | "export" | "portfolio" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources"
-    | "manage-libraries" | "library-settings" | "library-profile-editor" | "manage-library-profiles" | "create-base" | "manage-bases") {
+    | "manage-libraries" | "library-settings" | "library-profile-editor" | "manage-library-profiles" | "create-base" | "manage-bases"
+    | "topic-editor" | "quick-append" | "legacy-review") {
     openedModal?.close();
     const modalPlugin = plugin as unknown as EntVaultCommandCenterPlugin;
     if (kind === "note") {
@@ -853,6 +857,31 @@ const harness = {
           ? [...plugin.getKnowledgeBases(), archived] : plugin.getKnowledgeBases(),
       };
       openedModal = new ManageKnowledgeBasesModal(managerPlugin as unknown as EntVaultCommandCenterPlugin);
+    } else if (kind === "topic-editor") {
+      const domain = DOMAIN_DEFINITIONS[0].name;
+      openedModal = new TopicEditorModal(app as never, {
+        mode: "proposal", title: "Create topic proposal", submitLabel: "Create in Topic Inbox", proposalFolder: "Inbox",
+        canonicalRecords: records.slice(0, 4).map((item) => ({ ...item, domain })),
+        initial: { title: "Made-up topic", domain }, validate: () => null, onSubmit: () => undefined,
+      });
+    } else if (kind === "quick-append") {
+      openedModal = new QuickAppendModal(app as never, {
+        categories: [
+          { id: "questions", label: "Questions", style: "checkbox", includeDate: false, archived: false },
+          { id: "thoughts", label: "Thoughts", style: "bullet", includeDate: true, archived: false },
+        ],
+        file: files[0], initialDate: "2026-11-01", onSubmit: () => undefined,
+      } as never);
+    } else if (kind === "legacy-review") {
+      const plan = {
+        version: 1 as const, source: { id: "legacy", path: "Legacy", origin: "legacy-primary-folder" as const },
+        sourceFolderAvailable: true, preserveCapacity: 100, stateFingerprint: "state", fingerprint: "plan",
+        candidates: Array.from({ length: 3 }, (_, index) => ({
+          path: `Legacy/Sample${index ? ` ${index}` : ""}.md`, title: `Sample note ${index + 1}`, domain: "Research", kind: "topic" as const,
+        })),
+      };
+      const reviewHost = { ...plugin, getLegacyIndexReviewPlans: () => [plan], applyLegacyIndexReview: async () => undefined, keepLegacyIndexSource: async () => undefined };
+      openedModal = new LegacyIndexReviewModal(reviewHost as never, plan as never);
     } else if (kind === "index-manager" || kind === "index-manager-sources") {
       const indexFolderSources: typeof data.indexFolderSources = [
         { id: "inherited", path: "Research", origin: "legacy-primary-folder" },

@@ -1406,14 +1406,15 @@ export class TopicEditorModal extends Modal {
     this.modalEl.addClass("ent-cc-topic-editor-modal");
     this.contentEl.addClass("ent-cc-modal", "ent-cc-topic-editor");
     this.titleEl.setText(this.options.title);
-    this.contentEl.createEl("p", {
+    const body = this.contentEl.createDiv({ cls: "ent-cc-modal-body" });
+    body.createEl("p", {
       cls: "ent-cc-modal-lead",
       text: this.options.mode === "proposal"
         ? "Capture an unverified proposal in the Inbox. It will not enter the canonical curriculum until you promote it."
         : "This is a structural operation only. The resulting topic remains unverified and contains no clinical claims.",
     });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Topic title")
       .setDesc("Used for the note title and filename.")
       .addText((text) => {
@@ -1424,7 +1425,7 @@ export class TopicEditorModal extends Modal {
         modalOwnerWindow(this.contentEl).setTimeout(() => text.inputEl.focus(), 40);
       });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Clinical domain")
       .setDesc("Controls the canonical domain folder when promoted.")
       .addDropdown((dropdown) => {
@@ -1436,7 +1437,7 @@ export class TopicEditorModal extends Modal {
         });
       });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Parent topic")
       .setDesc("Optional canonical parent; useful for topic-family placement.")
       .addButton((button) => {
@@ -1464,14 +1465,14 @@ export class TopicEditorModal extends Modal {
         this.updateParentLabel();
       }));
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Topic kind")
       .addDropdown((dropdown) => {
         for (const kind of TOPIC_KINDS) dropdown.addOption(kind, kind.replace(/-/g, " "));
         dropdown.setValue(this.value.topicKind).onChange((value) => { this.value.topicKind = value; });
       });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Priority")
       .setDesc("Study priority only; it does not indicate approval.")
       .addDropdown((dropdown) => dropdown
@@ -1479,13 +1480,13 @@ export class TopicEditorModal extends Modal {
         .setValue(this.value.priority)
         .onChange((value) => { this.value.priority = value; }));
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Safety-critical")
       .setDesc("Flags the scaffold for safety-focused evidence review.")
       .addToggle((toggle) => toggle.setValue(this.value.safetyCritical).onChange((value) => { this.value.safetyCritical = value; }));
 
     if (this.options.mode !== "proposal") {
-      new Setting(this.contentEl)
+      new Setting(body)
         .setName("Curriculum ID")
         .setDesc("Must match the selected domain and use the configured curriculum format.")
         .addText((text) => text.setPlaceholder("Curriculum identifier").setValue(this.value.curriculumId).onChange((value) => {
@@ -1497,31 +1498,31 @@ export class TopicEditorModal extends Modal {
     }
 
     if (this.options.mode === "proposal" || this.options.mode === "canonical") {
-      new Setting(this.contentEl)
+      new Setting(body)
         .setName("Add to a collection after creation")
         .setDesc("You can choose the heading or subheading after the note is created.")
         .addToggle((toggle) => toggle.setValue(this.value.addToCollection).onChange((value) => { this.value.addToCollection = value; }));
     }
 
-    const preview = this.contentEl.createDiv({ cls: "ent-cc-path-preview" });
+    const preview = body.createDiv({ cls: "ent-cc-path-preview" });
     preview.createDiv({ cls: "ent-cc-path-preview-label", text: this.options.mode === "proposal" ? "Inbox destination" : "Canonical destination" });
     this.previewEl = preview.createDiv({ cls: "ent-cc-path-preview-value" });
     this.detailsEl = preview.createDiv({ cls: "ent-cc-promotion-preview" });
     this.updatePreview();
 
     if (this.options.mode !== "proposal") {
-      const warning = this.contentEl.createDiv({ cls: "ent-cc-canonical-warning" });
+      const warning = body.createDiv({ cls: "ent-cc-canonical-warning" });
       setIcon(warning.createSpan(), "triangle-alert");
       warning.createSpan({ text: this.options.mode === "placement"
         ? "Confirm the ID and final path. Existing review status is preserved; locked notes cannot be changed."
         : "Confirm this structural curriculum change. The note will remain review_status: unverified."
       });
-      new Setting(this.contentEl)
+      new Setting(body)
         .setName("I checked the curriculum ID and destination")
         .addToggle((toggle) => toggle.setValue(false).onChange((value) => { this.confirmed = value; }));
     }
 
-    this.errorEl = this.contentEl.createDiv({ cls: "ent-cc-form-error", attr: { role: "alert", "aria-live": "polite" } });
+    this.errorEl = body.createDiv({ cls: "ent-cc-form-error", attr: { role: "alert", "aria-live": "polite" } });
     const footer = new Setting(this.contentEl)
       .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
       .addButton((button) => button.setButtonText(this.options.submitLabel).setCta().onClick(() => void this.submit()));
