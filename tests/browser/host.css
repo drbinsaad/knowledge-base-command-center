@@ -45,7 +45,8 @@ svg { vertical-align: middle; flex-shrink: 0; }
 .modal-title { flex: 0 0 auto; }
 .modal-content { flex: 1 1 auto; min-height: 0; overflow: auto; }
 @media (max-width: 760px) {
-  .is-mobile.kbcc-browser-iphone :is(.ent-cc-index-manager-modal, .ent-cc-portability-modal, .ent-cc-portfolio-modal) {
+  .is-mobile.kbcc-browser-iphone :is(.ent-cc-index-manager-modal, .ent-cc-portability-modal, .ent-cc-portfolio-modal,
+    .ent-cc-library-modal, .ent-cc-library-profile-modal, .ent-cc-knowledge-base-modal) {
     --safe-area-inset-top: 47px;
     --safe-area-inset-bottom: 34px;
   }

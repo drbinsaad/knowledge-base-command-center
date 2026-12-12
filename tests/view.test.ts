@@ -47,6 +47,7 @@ import { LibraryEditorModal, ManageLibrariesModal } from "../src/library-modal.t
 import { LibraryNoteProfileEditorModal, libraryCreationFolderChoices } from "../src/library-profile-modal.ts";
 import { createOpenedBaseGuard, modalOwnerWindow, setGuardedTimer } from "../src/modals.ts";
 import { asHtmlElement, createFakeDom, FakeElement, type FakeDocument } from "./support/fake-dom.ts";
+import { hostLocalStorage } from "./support/host-local-storage.ts";
 
 function record(path: string, title: string, kind: VaultRecord["kind"] = "topic"): VaultRecord {
   return {
@@ -7144,8 +7145,7 @@ test("quick-create subheading pickers create nodes under depth-two parents throu
     workspace: { getLeavesOfType: () => [] },
     metadataCache: { getFileCache: () => ({ frontmatter: {} }), resolvedLinks: {} },
     fileManager: {},
-    loadLocalStorage: () => null,
-    saveLocalStorage: () => undefined,
+    ...hostLocalStorage(),
   };
   const plugin = new EntVaultCommandCenterPlugin(app as never, {} as never) as EntVaultCommandCenterPlugin & { loadedData: unknown };
   plugin.loadedData = store;

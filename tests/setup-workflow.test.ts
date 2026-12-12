@@ -7,6 +7,7 @@ import { SetupReviewOutdatedError, WorkspaceSetupModal, type WorkspaceSetupValue
 import { EntVaultCommandCenterView } from "../src/view.ts";
 import { asHtmlElement, createFakeDom } from "./support/fake-dom.ts";
 import { recordSettings, type RecordedRow } from "./support/setting-recorder.ts";
+import { hostLocalStorage } from "./support/host-local-storage.ts";
 
 /**
  * WF-01 setup Inbox-change review (UI; main hook pending).
@@ -114,8 +115,7 @@ async function realPluginWithInbox() {
     workspace: { getLeavesOfType: () => [] },
     metadataCache: { getFileCache: () => ({ frontmatter: {} }), resolvedLinks: {} },
     fileManager: { renameFile: () => { throw new Error("setup must not move notes"); }, processFrontMatter: () => { throw new Error("setup must not edit notes"); } },
-    loadLocalStorage: () => null,
-    saveLocalStorage: () => undefined,
+    ...hostLocalStorage(),
   };
   const data = migrateData(null);
   data.settings.workspaceMode = "generic";

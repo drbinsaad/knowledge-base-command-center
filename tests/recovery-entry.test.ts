@@ -9,6 +9,7 @@ import { Notice, TFile } from "./support/obsidian-stub.ts";
 import { RecoveryFilePicker } from "../src/recovery-copy-modal.ts";
 import { RECOVERY_COPY_LIMITS, createRecoveryRestoreIntent as makeIntent } from "../src/recovery-copy.ts";
 import { asHtmlElement, createFakeDom, type FakeElement } from "./support/fake-dom.ts";
+import { hostLocalStorage } from "./support/host-local-storage.ts";
 
 // A07 entry wiring. Synthetic data only; the adapter is an in-memory map.
 const VAULT = "vault-entry-synthetic";
@@ -66,14 +67,17 @@ async function wired(manifest: Record<string, string> = { dir: PLUGIN_DIR }, exi
     workspace: { getLeavesOfType: () => [] },
     metadataCache: { getFileCache: () => null },
     fileManager: {},
-    loadLocalStorage: () => null,
-    saveLocalStorage: () => {},
+    ...hostLocalStorage(),
   };
   let disk = createDefaultStore(migrateData(null), 100, VAULT);
   disk.bases[0].data.settings.exportsFolder = EXPORTS;
   const plugin = new EntVaultCommandCenterPlugin(app as never, manifest as never);
   plugin.loadData = async () => structuredClone(disk);
-  plugin.saveData = async (value: unknown) => { disk = structuredClone(value) as PluginStore; };
+  plugin.saveData = async (value: unknown) => {
+    disk = structuredClone(value) as PluginStore;
+    // Like the host, the saved value really lands in data.json (T37 reads it back).
+    if (manifest.dir) files.set(`${manifest.dir}/data.json`, JSON.stringify(value, undefined, 2));
+  };
   await plugin.loadPluginData(false);
   let captured: RecoveryCopyModalCallbacks | null = null;
   RecoveryCopyModal.prototype.open = function open(this: RecoveryCopyModal): void {
