@@ -259,7 +259,6 @@
 /* Portable index subjects intentionally keep the compact row geometry. */
 .ent-cc-placeholder-row {
   background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
-  border-inline-start: 2px dashed var(--text-faint);
 }
 
 .ent-cc-placeholder-row .ent-cc-record-icon {
@@ -936,6 +935,11 @@
   padding-inline: 20px 16px;
   border-inline-start: 2px solid transparent;
   gap: 6px;
+}
+
+.ent-cc-row.ent-cc-placeholder-row {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--text-faint);
 }
 
 .ent-cc-row:hover {
