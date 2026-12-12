@@ -130,7 +130,9 @@ test("A2: a synced file that lands right after the write is never written over",
   const synced = storeText("From another device");
   const h = harness({ [PRIMARY]: storeText("Original name") }, { syncReplacesAfterWrite: synced });
   await h.plugin.loadPluginData(false);
+  const generationBefore = (h.plugin as unknown as { externalChangeGeneration: number }).externalChangeGeneration;
   await assert.rejects(rename(h.plugin, "Local edit"), /could not be confirmed as saved/i);
+  assert.ok((h.plugin as unknown as { externalChangeGeneration: number }).externalChangeGeneration > generationBefore, "the Sync reload was requested");
   await (h.plugin as unknown as { externalReloadPromise: Promise<void> | null }).externalReloadPromise;
   assert.equal(h.plugin.data.settings.workspaceName, "Original name", "undone on screen");
   assert.equal(h.files.get(PRIMARY), synced, "the synced file is untouched");
@@ -253,4 +255,25 @@ test("A4: KBCC's own note moves are refused before the move when device storage 
   await roomy.plugin.loadPluginData(false);
   check(roomy);
   assert.equal(roomy.local.size, 0, "the probe key is removed");
+});
+
+test("A4: promoting a proposal or moving a canonical note with full storage is refused before any rename", async () => {
+  const h = harness({ [PRIMARY]: storeText("Original name") }, { quota: 100 });
+  await h.plugin.loadPluginData(false);
+  const renames: string[] = [];
+  const file = new TFile("Proposals/Topic.md");
+  const app = h.app as unknown as { vault: Record<string, unknown>; fileManager: Record<string, unknown>; metadataCache: Record<string, unknown> };
+  app.vault.getAbstractFileByPath = (path: string) => (path === file.path ? file : null);
+  app.vault.read = async () => "---\ntype: topic-proposal\n---\nBody";
+  app.metadataCache.getFileCache = () => ({ frontmatter: { type: "topic-proposal" } });
+  app.fileManager.renameFile = async (_file: unknown, to: string) => { renames.push(to); };
+  const internal = h.plugin as unknown as {
+    promoteProposal(path: string, value: unknown): Promise<unknown>;
+    assertRenameJournalRoom(): void;
+  };
+  await assert.rejects(internal.promoteProposal(file.path, {
+    title: "Laryngeal cleft", domain: "Laryngology", parentPath: "", topicKind: "condition", priority: "P1",
+    safetyCritical: true, curriculumId: "ENT-LAR-010", addToCollection: false,
+  }), /storage is full/i);
+  assert.deepEqual(renames, [], "no rename was sent");
 });

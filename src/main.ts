@@ -2115,6 +2115,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
    * move if it cannot. The probe key is removed again.
    */
   private assertRenameJournalRoom(): void {
+    if (this.deviceLocalPersistenceSuppressed) throw new Error("Device-local persistence is suppressed for this session, so the note was not moved.");
     if (typeof this.app.saveLocalStorage !== "function") return;
     const key = `${VAULT_RENAME_JOURNAL_KEY}.room-check`;
     try {
@@ -4243,6 +4244,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     if (state === "ok") return;
     const text = "Your last change could not be confirmed as saved, so it was undone on screen. Check that the device has free space and that Sync has finished, then try again.";
     if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
+    // Our write may have reached Sync before the other file replaced it: keep
+    // its record so that edit cannot come back through a merge. Callers cannot
+    // write over the other file: a reload is running or editing is stopped.
+    this.recordRejectedSemanticAttempts(snapshot);
     // Another file arrived. The host may not tell us (it just stamped its own
     // write time), so start the Sync reload ourselves, never awaited here.
     // Without a baseline to merge against, or inside a reload, nothing can
