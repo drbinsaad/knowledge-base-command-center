@@ -233,7 +233,10 @@ export class LibraryNoteProfileEditorModal extends Modal {
     footer.addButton((button) => button
       .setButtonText("Reset to inherit")
       .onClick(() => void this.submit(true)));
-    footer.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()));
+    footer.addButton((button) => {
+      button.buttonEl.addClass("ent-cc-cancel-button");
+      button.setButtonText("Cancel").onClick(() => this.close());
+    });
     footer.addButton((button) => button.setButtonText("Save profile").setCta().onClick(() => void this.submit(false)));
     this.syncControls();
     this.bindViewportLayout();

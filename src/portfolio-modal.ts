@@ -230,7 +230,7 @@ export class PortfolioTransferModal extends Modal {
   private renderFooter(): void {
     const footer = this.contentEl.createDiv({ cls: "ent-cc-portfolio-footer" });
     const cancel = footer.createEl("button", {
-      cls: "ent-cc-button",
+      cls: "ent-cc-button ent-cc-cancel-button",
       text: "Cancel",
       attr: {
         type: "button",

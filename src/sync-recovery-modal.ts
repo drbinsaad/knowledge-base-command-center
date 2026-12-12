@@ -334,7 +334,7 @@ export class ClearDeviceLocalDataModal extends Modal {
       text: "This also removes any legacy library-image permission from a private build. Online cover loading is unavailable in this release. Browser cookies and image cache are not cleared.",
     });
     const actions = this.contentEl.createDiv({ cls: "ent-cc-sync-recovery-actions" });
-    const cancel = actions.createEl("button", { cls: "ent-cc-button", type: "button", text: "Cancel" });
+    const cancel = actions.createEl("button", { cls: "ent-cc-button ent-cc-cancel-button", type: "button", text: "Cancel" });
     const clear = actions.createEl("button", { cls: "ent-cc-button mod-warning", type: "button", text: "Clear device-local data" });
     cancel.addEventListener("click", () => this.close());
     clear.addEventListener("click", () => {

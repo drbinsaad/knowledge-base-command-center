@@ -517,6 +517,7 @@ export class ExportImportCenterModal extends Modal {
     new Setting(this.contentEl)
       .addButton((button) => {
         button.buttonEl.dataset.portabilityFocus = "export-cancel";
+        button.buttonEl.addClass("ent-cc-cancel-button");
         button.setButtonText("Cancel").setDisabled(Boolean(this.busyAction)).onClick(() => this.close());
       })
       .addButton((button) => {
@@ -773,6 +774,7 @@ export class ExportImportCenterModal extends Modal {
     new Setting(parent)
       .addButton((button) => {
         button.buttonEl.dataset.portabilityFocus = "import-cancel";
+        button.buttonEl.addClass("ent-cc-cancel-button");
         button.setButtonText("Cancel").setDisabled(Boolean(this.busyAction)).onClick(() => this.close());
       })
       .addButton((button) => {

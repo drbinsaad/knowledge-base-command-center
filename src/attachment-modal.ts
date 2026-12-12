@@ -200,7 +200,7 @@ export class AttachmentImportModal extends Modal {
     this.statusEl = this.contentEl.createDiv({ cls: "ent-cc-attachment-status" });
     this.statusEl.setAttribute("role", "alert");
     const footer = this.contentEl.createDiv({ cls: "ent-cc-modal-footer ent-cc-attachment-footer" });
-    const cancel = footer.createEl("button", { text: this.copiedWithoutLinks ? "Close" : "Cancel" });
+    const cancel = footer.createEl("button", { cls: "ent-cc-cancel-button", text: this.copiedWithoutLinks ? "Close" : "Cancel" });
     this.cancelButton = cancel;
     cancel.addEventListener("click", () => this.close());
     this.submitButton = footer.createEl("button", { cls: "mod-cta", text: "Attach" });

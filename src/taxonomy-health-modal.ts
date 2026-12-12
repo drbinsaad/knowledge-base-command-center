@@ -43,7 +43,7 @@ export class TaxonomyRepairPreviewModal extends Modal {
     guarantees.createEl("li", { text: "Markdown notes, note bodies, properties, folders, and attachments are not changed." });
     guarantees.createEl("li", { text: "The complete repair is saved as one transaction and can be reversed with undo." });
     const actions = this.contentEl.createDiv({ cls: "ent-cc-taxonomy-preview-actions" });
-    const cancel = actions.createEl("button", { cls: "ent-cc-button", type: "button", text: "Cancel" });
+    const cancel = actions.createEl("button", { cls: "ent-cc-button ent-cc-cancel-button", type: "button", text: "Cancel" });
     cancel.addEventListener("click", () => this.close());
     const apply = actions.createEl("button", { cls: "ent-cc-button mod-cta", type: "button", text: "Apply repair" });
     apply.addEventListener("click", () => {
