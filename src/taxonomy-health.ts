@@ -53,6 +53,7 @@ export interface TaxonomyHealthFinding {
   title: string;
   detail: string;
   scope: string;
+  scopeLabel?: string;
   path?: string;
   repair?: TaxonomyRepairPlan;
 }
@@ -69,6 +70,7 @@ interface NamedEntity {
   id: string;
   title: string;
   scope: string;
+  scopeLabel?: string;
   description: string;
   path?: string;
 }
@@ -155,6 +157,8 @@ function addNamedStructure(
 
 function collectNamedEntities(data: PluginData, records: VaultRecord[]): NamedEntity[] {
   const output: NamedEntity[] = [];
+  const libraryNames = new Map(data.portableIndex.libraries.map((library) => [library.id, library.name]));
+  const groupNames = new Map(data.portableIndex.groups.map((group) => [group.id, group.title]));
   const representedSubjects = new Set<string>();
   for (const record of records) {
     const scope = record.libraryId ? `library-records:${record.libraryId}` : `index-records:${localeInvariantTaxonomyKey(record.domain)}`;
@@ -162,6 +166,7 @@ function collectNamedEntities(data: PluginData, records: VaultRecord[]): NamedEn
       id: `record:${record.path}`,
       title: data.displayNameByPath[record.path] || record.title,
       scope,
+      scopeLabel: record.libraryId ? libraryNames.get(record.libraryId) : record.domain || "Ungrouped",
       description: record.libraryId ? "Library record" : `Index record in “${record.domain || "Ungrouped"}”`,
       path: isPortablePlaceholderPath(record.path) ? undefined : record.path,
     });
@@ -174,6 +179,7 @@ function collectNamedEntities(data: PluginData, records: VaultRecord[]): NamedEn
       id: `subject:${subject.id}`,
       title: subject.title,
       scope: libraryId ? `library-records:${libraryId}` : `index-portable-group:${subject.groupId}`,
+      scopeLabel: libraryId ? libraryNames.get(libraryId) : groupNames.get(subject.groupId),
       description: "Portable subject",
     });
   }
@@ -200,6 +206,7 @@ function addNameFindings(findings: TaxonomyHealthFinding[], entities: NamedEntit
     byScope.set(entity.scope, items);
   }
   for (const [scope, items] of byScope) {
+    const scopeLabel = items[0]?.scopeLabel || items[0]?.description;
     const exact = new Map<string, NamedEntity[]>();
     const variants = new Map<string, NamedEntity[]>();
     const confusables = new Map<string, NamedEntity[]>();
@@ -216,7 +223,7 @@ function addNameFindings(findings: TaxonomyHealthFinding[], entities: NamedEntit
       const descriptions = [...new Set(group.map((item) => `${item.description}: “${item.title}”`))];
       findings.push({
         id: findingId("duplicate-name", scope, key), kind: "duplicate-name", severity: "warning",
-        title: "Duplicate display name", scope,
+        title: "Duplicate display name", scope, scopeLabel,
         detail: `${group.length} items share the same visible name in one container. ${boundedList(descriptions)}. Renaming or merging is ambiguous, so no automatic repair is offered.`,
         path: group.find((item) => item.path)?.path,
       });
@@ -226,7 +233,7 @@ function addNameFindings(findings: TaxonomyHealthFinding[], entities: NamedEntit
       if (visible.length < 2) continue;
       findings.push({
         id: findingId("name-variant", scope, key), kind: "name-variant", severity: "info",
-        title: "Case or hyphen variant", scope,
+        title: "Case or hyphen variant", scope, scopeLabel,
         detail: `${boundedList(visible.map((title) => `“${title}”`))} normalize to the same case/hyphen-insensitive name. Review them manually before renaming or merging.`,
         path: group.find((item) => item.path)?.path,
       });
@@ -237,7 +244,7 @@ function addNameFindings(findings: TaxonomyHealthFinding[], entities: NamedEntit
       const visible = [...new Set(group.map((item) => item.title.normalize("NFC").trim()))];
       findings.push({
         id: findingId("confusable-name", scope, key), kind: "confusable-name", severity: "warning",
-        title: "Visually confusable name", scope,
+        title: "Visually confusable name", scope, scopeLabel,
         detail: `${boundedList(visible.map((title) => `“${title}”`))} use different Latin/Greek/Cyrillic characters but share the same curated visual skeleton. Review manually; the plugin will not rename them automatically.`,
         path: group.find((item) => item.path)?.path,
       });

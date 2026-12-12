@@ -1,5 +1,6 @@
 import { Modal, Notice, setIcon, type App } from "obsidian";
 import { MAX_NOTE_ORGANIZER_NOTES } from "./note-organizer";
+import { countLabel } from "./note-organizer-surfaces";
 import { hasOrganizerControlCharacters, MAX_ORGANIZER_COLLECTION_CREATIONS, type OrganizerCollectionCreation } from "./note-organizer-collections";
 
 export type NoteOrganizerSource = "command" | "file-menu" | "files-menu" | "drop";
@@ -646,7 +647,7 @@ export class NoteOrganizerModal extends Modal {
         this.snapshotInitialized = true;
       }
       this.loadError = "";
-      this.liveMessage = this.externalChangeMessage || `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+      this.liveMessage = this.externalChangeMessage || `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
     } catch (error) {
       if (!this.modalOpen || generation !== this.snapshotGeneration) return;
       this.loadError = `Could not load the organizer: ${errorText(error)}`;
@@ -1125,7 +1126,7 @@ export class NoteOrganizerModal extends Modal {
     this.selectionStatsCache = null;
     this.invalidatePrepared();
     this.actionError = "";
-    this.liveMessage = `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+    this.liveMessage = `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
     this.pendingFocusKey = focusKey;
     this.render();
   }
@@ -1245,7 +1246,12 @@ export class NoteOrganizerModal extends Modal {
       this.render();
     });
     if (this.selectedPaths.size === 0) {
-      tray.createDiv({ cls: "ent-cc-note-organizer-empty", text: "Choose notes from the vault tree." });
+      tray.createDiv({
+        cls: "ent-cc-note-organizer-empty",
+        text: this.searchIndex?.searchableNoteCount === 0
+          ? "Create a Markdown note, then reopen Organize."
+          : "Choose notes from the vault tree.",
+      });
       return;
     }
     const list = tray.createEl("ul", { cls: "ent-cc-note-organizer-selected-list" });
@@ -1263,7 +1269,7 @@ export class NoteOrganizerModal extends Modal {
         this.overrides.delete(path);
         this.selectionStatsCache = null;
         this.invalidatePrepared();
-        this.liveMessage = `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+        this.liveMessage = `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
         this.pendingFocusKey = "selected-clear";
         this.render();
       });

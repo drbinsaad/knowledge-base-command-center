@@ -251,7 +251,7 @@ function baseMembership(
   };
 }
 
-function countLabel(count: number, singular: string, plural = `${singular}s`): string {
+export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
 }
 
@@ -275,13 +275,13 @@ export function buildNoteOrganizerIndicatorModel(
     icon = "folder-check";
     color = "success";
     label = `Command center: In collections only in ${currentName}`;
-    tooltip = `${label}. ${countLabel(input.totalBaseCount, "knowledge base", "knowledge bases")} organize this note in total.`;
+    tooltip = `${label}. Organized in ${countLabel(input.totalBaseCount, "knowledge base")}.`;
   } else if (input.currentBaseOrganized) {
     state = "organized-current";
     icon = "circle-check";
     color = "success";
     label = `Command center: Organized in ${currentName}`;
-    tooltip = `${label}. ${countLabel(input.totalBaseCount, "knowledge base", "knowledge bases")} organize this note in total.`;
+    tooltip = `${label}. Organized in ${countLabel(input.totalBaseCount, "knowledge base")}.`;
   } else if (input.otherBaseCount > 0) {
     state = "organized-other";
     icon = "layers-3";

@@ -467,6 +467,40 @@ test("taxonomy filter without IME still filters on each input", () => {
   });
 });
 
+test("taxonomy filter matches the Library name shown on a duplicate-name finding", () => {
+  const libraryName = "Amber Orchard";
+  const finding: TaxonomyHealthFinding = {
+    id: "one", kind: "duplicate-name", severity: "warning",
+    title: "Duplicate display name", detail: "Two notes share the name Seedling.",
+    scope: "library-records:shelf", scopeLabel: libraryName,
+  };
+  const plugin = {
+    app: {},
+    getActiveKnowledgeBaseId: () => "base",
+    getDataEpoch: () => 1,
+    getTaxonomyHealthFindings: () => [finding],
+    isDataReadOnly: () => false,
+  };
+  const { body } = createFakeDom().document;
+  const modal = new TaxonomyHealthModal(plugin as never);
+  modal.modalEl = asHtmlElement(body.createDiv());
+  modal.contentEl = asHtmlElement(body.createDiv());
+  modal.titleEl = asHtmlElement(body.createEl("h2"));
+  modal.onOpen();
+  assert.equal(modal.contentEl.querySelector(".ent-cc-taxonomy-scope")?.textContent, libraryName);
+
+  withCaretSupport(() => {
+    const search = taxonomySearch(modal);
+    search.value = libraryName;
+    search.dispatch("input");
+    assert.equal(taxonomyRows(modal), 1, "the displayed Library name should keep the finding listed");
+    search.value = "quartz";
+    search.dispatch("input");
+    assert.equal(taxonomyRows(modal), 0);
+    assert.equal(modal.contentEl.querySelector(".ent-cc-empty")?.textContent, "No findings match this filter.");
+  });
+});
+
 test("taxonomy Recheck and Show more keep the filter input, its caret and keyboard focus", () => {
   const { modal, dom } = openTaxonomyModalWith(230);
   withCaretSupport(() => {
