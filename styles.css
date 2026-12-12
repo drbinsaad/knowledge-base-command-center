@@ -2806,6 +2806,15 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
+@media (max-width: 760px), (pointer: coarse) {
+  .ent-cc-index-manager .ent-cc-manager-tab,
+  .ent-cc-manager-note .ent-cc-icon-button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .ent-cc-taxonomy-health-modal {
   width: min(920px, calc(100vw - 32px));
   height: min(840px, calc(100dvh - 32px));
@@ -3420,6 +3429,17 @@
 }
 
 @media (max-width: 600px) {
+  .ent-cc-manager-panel:has(> .ent-cc-manager-sources) {
+    overflow-y: auto;
+  }
+
+  .ent-cc-manager-sources,
+  .ent-cc-manager-panel > .ent-cc-manager-diagnostic {
+    display: block;
+    flex: none;
+    overflow-wrap: anywhere;
+  }
+
   .ent-cc-quick-entry-button {
     width: 44px;
     padding-inline: 0;
