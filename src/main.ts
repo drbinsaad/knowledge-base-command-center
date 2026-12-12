@@ -725,6 +725,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   private semanticConflictRescueFailed = false;
   /** Sticky until restart: data.json may contain a write whose compensation is unproven. */
   private persistenceUncertain = false;
+  /** A save was recorded as rejected because its read-back failed; no compensating write may follow until a save is confirmed. */
+  private unconfirmedSaveRecorded = false;
   /** Exact .bak text this instance last wrote and the Sync generation it was written under; never proof that a kept copy exists. */
   private ownBackupWrite: { text: string; generation: number } | null = null;
   private lastConflictRescueStore = "";
@@ -3903,6 +3905,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     if (this.rejectedSemanticAttemptsByBase.size === 0) return;
     if (this.unloaded) throw new Error("This plugin instance was unloaded before its rollback could be saved.");
     if (this.dataCompatibilityWarning) throw new Error(this.dataCompatibilityWarning);
+    if (this.unconfirmedSaveRecorded) {
+      // The file on disk may be one KBCC did not read: record only, never write.
+      this.persistDeviceLocalStateSafely();
+      return;
+    }
     const changed = this.advanceRejectedSemanticAttempts();
     if (this.externalReloadBusy) return;
     if (!changed) {
@@ -4252,6 +4259,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // skipped for "unchanged" and "unreadable" (marked below), and for
     // "differs" a reload is running or editing is stopped.
     this.recordRejectedSemanticAttempts(snapshot);
+    this.unconfirmedSaveRecorded = true;
     if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
     // Another file arrived. The host may not tell us (it just stamped its own
     // write time), so start the Sync reload ourselves, never awaited here.
@@ -4323,6 +4331,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       }
       this.committedStoreSnapshot = cloneJsonValue(snapshot);
       this.rollbackStoreSnapshot = cloneJsonValue(snapshot);
+      this.unconfirmedSaveRecorded = false;
       this.clearSupersededRejectedAttempts(snapshot);
       if (!allowDuringExternalReload) this.recordLocalSuccessfulSave();
       // A multi-base batch preflight already wrote the only crash-safe local

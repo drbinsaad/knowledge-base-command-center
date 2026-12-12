@@ -328,7 +328,7 @@ async function viaSavePluginData(plugin: EntVaultCommandCenterPlugin): Promise<v
   await (plugin as unknown as { savePluginData(): Promise<void> }).savePluginData();
 }
 async function viaMutate(plugin: EntVaultCommandCenterPlugin): Promise<void> {
-  await plugin.mutate("Mutate edit", () => { plugin.data.settings.workspaceName = "Mutate edit"; });
+  await plugin.mutate("Mutate edit", () => { plugin.data.settings.workspaceName = "Mutate edit"; }, { includeSettings: true });
 }
 for (const [path, run] of [["savePluginData()", viaSavePluginData], ["mutate()", viaMutate]] as const) {
   test(`A2 via ${path}: a cut-short file after the write is never written over, and the plugin is not read-only`, async () => {
@@ -338,8 +338,7 @@ for (const [path, run] of [["savePluginData()", viaSavePluginData], ["mutate()",
     assert.equal(h.primaryWrites.length, 1, "no compensating write over the unreadable file");
     assert.equal(h.files.get(PRIMARY), TORN);
     assert.equal(h.plugin.isDataReadOnly(), false);
-    // mutate() only rolls settings back when its caller opts in, so on-screen undo is checked for direct saves only.
-    if (path === "savePluginData()") assert.equal(h.plugin.data.settings.workspaceName, "Original name", "undone on screen");
+    assert.equal(h.plugin.data.settings.workspaceName, "Original name", "undone on screen");
   });
   test(`A2 via ${path}: newer data from Sync that lands after the write is never written over`, async () => {
     const h = harness({ [PRIMARY]: storeText("Original name") }, { syncReplacesAfterWrite: SYNC_NEWER });
@@ -353,6 +352,18 @@ for (const [path, run] of [["savePluginData()", viaSavePluginData], ["mutate()",
     await h.plugin.loadPluginData(false);
     await assert.rejects(run(h.plugin), /could not be confirmed as saved/i);
     assert.equal(h.plugin.isDataReadOnly(), false);
-    if (path === "savePluginData()") assert.equal(h.plugin.data.settings.workspaceName, "Original name");
+    assert.equal(h.plugin.data.settings.workspaceName, "Original name");
   });
 }
+
+test("A2: the Settings fallback saveCompensatingRollback never writes over a file whose read-back failed", async () => {
+  for (const options of [{ tearAfterWrite: TORN }, { dropPrimaryWrites: true }]) {
+    const h = harness({ [PRIMARY]: storeText("Original name") }, options);
+    await h.plugin.loadPluginData(false);
+    await assert.rejects(viaSavePluginData(h.plugin), /could not be confirmed as saved/i);
+    const writesBefore = h.primaryWrites.length;
+    await h.plugin.saveCompensatingRollback();
+    assert.equal(h.primaryWrites.length, writesBefore, "no compensating write");
+    assert.equal(h.plugin.isDataReadOnly(), false);
+  }
+});
