@@ -333,7 +333,7 @@ export class LegacyIndexReviewModal extends Modal {
     if (nextPage === this.currentPage) return;
     this.currentPage = nextPage;
     this.renderCandidatePage();
-    if (this.candidatePageEl?.parentElement) this.candidatePageEl.parentElement.scrollTop = 0;
+    if (this.candidatePageEl) this.candidatePageEl.scrollTop = 0;
   }
 
   private updateSummary(): void {
