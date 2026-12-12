@@ -1,4 +1,4 @@
-import { Platform, Setting, type Modal, type SettingDefinitionItem, type SettingGroup } from "obsidian";
+import { Platform, Setting, type FuzzySuggestModal, type Modal, type SettingDefinitionItem, type SettingGroup } from "obsidian";
 import * as obsidianHost from "obsidian";
 import { TFile, TFolder, TestHarnessError } from "./obsidian-browser";
 
@@ -12,7 +12,7 @@ import type EntVaultCommandCenterPlugin from "../../src/main";
 import { EntVaultCommandCenterView } from "../../src/view";
 import { buildCurriculumTree, canonicalJsonString, childSubheadings, clonePersonalOrganization, createDefaultStore, createKnowledgeBaseEntry, migrateData, parseQuery, portablePlaceholderPath, restoreSnapshot, semanticEntryFingerprint, snapshotPersonal, type LayoutHeading, type LayoutSubheading, type VaultRecord } from "../../src/model";
 import { BoundedKnowledgeBaseSearchCollector } from "../../src/search";
-import { KnowledgeNoteModal, StringPickerModal, TopicEditorModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
+import { KnowledgeNoteModal, RecordPickerModal, StringPickerModal, TopicEditorModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
 import { DOMAIN_DEFINITIONS } from "../../src/model";
 import { QuickAppendModal } from "../../src/follow-up-modal";
 import { LegacyIndexReviewModal } from "../../src/legacy-index-review-modal";
@@ -21,7 +21,13 @@ import { PortfolioTransferModal } from "../../src/portfolio-modal";
 import { IndexManagerModal } from "../../src/index-manager";
 import { AttachmentImportModal } from "../../src/attachment-modal";
 import { AttachmentLinkInsertionError } from "../../src/attachment";
-import { SyncRecoveryCenterModal } from "../../src/sync-recovery-modal";
+import { ClearDeviceLocalDataModal, SyncRecoveryCenterModal } from "../../src/sync-recovery-modal";
+import { buildTaxonomyHealthFindings } from "../../src/taxonomy-health";
+import { TaxonomyHealthModal, TaxonomyRepairPreviewModal } from "../../src/taxonomy-health-modal";
+import { MembershipExplanationModal } from "../../src/membership-explanation-modal";
+import { NoteMembershipModal } from "../../src/note-membership-modal";
+import { summarizeNoteOrganizerMembership } from "../../src/note-organizer-surfaces";
+import { CreatedNoteRecoveryModal } from "../../src/created-note-recovery-modal";
 import { NoteOrganizerModal, type NoteOrganizerHost } from "../../src/note-organizer-modal";
 import { EntCommandCenterSettingsTab } from "../../src/settings";
 import { UpdateAnnouncementModal } from "../../src/update-announcement-modal";
@@ -106,6 +112,16 @@ if (parameters.get("scenario") === "export-portfolio") {
   });
 }
 const records = Array.from({ length: count }, (_, index) => record(index));
+const pathScenario = parameters.get("scenario") === "paths";
+const rtl = document.documentElement.dir === "rtl";
+if (pathScenario) {
+  const paths = rtl ? [
+    "Knowledge Base/مجلد تجريبي/ملاحظة تجريبية ١.md", "المعرفة/Sample Folder/Sample note.md", "Knowledge Base/Sample Folder/ملاحظة تجريبية.md",
+  ] : [
+    "Knowledge Base/Sample Folder/Sample note 1.md", "Knowledge Base/Review/Sample note.md", "Knowledge Base/Sample Folder/Getting started.md",
+  ];
+  paths.forEach((path, index) => { records[index] = record(index, { path, title: new TFile(path).basename }); });
+}
 records.push(record(count, { path: "Reading/Search reference.md", title: "Search reference", libraryId: "reading", role: "library" }));
 records.push(record(count + 1, { path: portablePlaceholderPath("draft-search"), title: "Search draft", portableId: "draft-search", isPlaceholder: true }));
 if (mobileSpace) {
@@ -680,13 +696,26 @@ if (placeholderLinkScenario) {
 // error carrying the copied paths). It never touches a vault.
 const attachmentImport = { editorOwned: true, insertFails: false, submissions: 0, copies: [] as string[] };
 let releaseAttachment: (() => void) | null = null;
+let finishSave: ((fail: boolean) => void) | null = null;
+
+// The host stub has no suggestions of its own. Ask the real picker to render its first match.
+function openPicker<T>(picker: FuzzySuggestModal<T>): void {
+  openedModal = picker;
+  picker.open();
+  picker.renderSuggestion(picker.getSuggestions("")[0], picker.contentEl);
+}
 
 const harness = {
   ready: false,
+  settleSave(fail: boolean) {
+    if (!finishSave) throw new TestHarnessError("No pending form submission");
+    finishSave(fail);
+    finishSave = null;
+  },
   openAttachmentImport(options: { insertFails?: boolean; pending?: boolean } = {}) {
     openedModal?.close();
     Object.assign(attachmentImport, { editorOwned: true, insertFails: Boolean(options.insertFails), submissions: 0, copies: [] });
-    openedModal = new AttachmentImportModal(app as never, "Reading/Attachment overview.md", {
+    openedModal = new AttachmentImportModal(app as never, pathScenario ? files[0].path : attachmentNotePath, {
       expectedBaseId: store.activeBaseId, expectedDataEpoch: 0, storageMode: "fixed-folder",
       configuredFolder: "Files", marker: "<!-- kbcc:attachments -->", heading: "Attachments",
     }, [], "cursor", true, async (value) => {
@@ -818,17 +847,59 @@ const harness = {
   async close() { settingsTab?.hide(); settingsContainer?.remove(); organizer?.dismissImmediately(); openedModal?.close(); await view.onClose(); },
   openModal(kind: "note" | "setup" | "export" | "portfolio" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources"
     | "manage-libraries" | "library-settings" | "library-profile-editor" | "manage-library-profiles" | "create-base" | "manage-bases"
-    | "topic-editor" | "quick-append" | "legacy-review") {
+    | "topic-editor" | "quick-append" | "legacy-review" | "attachment-import" | "clear-device-local-data"
+    | "taxonomy-health" | "taxonomy-repair" | "organizer-empty" | "organizer-unselected"
+    | "index-manager-available" | "index-manager-hidden" | "membership-explanation" | "note-membership"
+    | "created-note-recovery" | "record-picker" | "vault-file-picker", holdSave = false) {
+    if (kind === "attachment-import") return this.openAttachmentImport();
     openedModal?.close();
     const modalPlugin = plugin as unknown as EntVaultCommandCenterPlugin;
+    const folder = pathScenario ? files[0].path.slice(0, files[0].path.lastIndexOf("/")) : "Research";
+    const submit = () => holdSave ? new Promise<void>((resolve, reject) => {
+      finishSave = (fail) => fail ? reject(new Error("Synthetic save failed")) : resolve();
+    }) : undefined;
     if (kind === "note") {
       openedModal = new KnowledgeNoteModal(app as never, {
         itemSingular: "note", templates: [],
-        initial: { title: "", folder: "Research", mode: "empty", templatePath: "", addToCollection: false },
+        initial: { title: pathScenario ? files[0].basename : "", folder, mode: "empty", templatePath: "", addToCollection: false },
         destination: { label: "Knowledge Index / Research", onEdit: () => undefined },
         validate: (value) => value.title.trim() ? null : "Enter a title.",
-        onSubmit: (value) => { submittedTitles.push(value.title); },
+        onSubmit: (value) => { submittedTitles.push(value.title); return submit(); },
       });
+    } else if (kind === "clear-device-local-data") {
+      openedModal = new ClearDeviceLocalDataModal(modalPlugin);
+    } else if (kind === "taxonomy-health" || kind === "taxonomy-repair") {
+      const sample = migrateData(null);
+      sample.portableIndex.libraries = [data.portableIndex.libraries[0]];
+      const duplicates = [0, 1, 2, 3].map((i) => record(i, {
+        domain: rtl ? "عنوان رئيسي تجريبي" : "Sample heading", title: "Sample duplicate",
+        ...(i >= 2 ? { libraryId: "reading", role: "library" as const } : {}),
+      }));
+      sample.curriculumVisual.parentByPath[duplicates[0].path] = "Missing/Parent.md";
+      const findings = buildTaxonomyHealthFindings({
+        data: sample, records: duplicates, existingMarkdownPaths: new Set(duplicates.map((item) => item.path)),
+        existingFolderPaths: new Set(["Research"]), configDir: ".obsidian",
+      });
+      const repair = findings.find((item) => item.repair);
+      if (!repair) throw new TestHarnessError("Missing synthetic taxonomy repair");
+      openedModal = kind === "taxonomy-health"
+        ? new TaxonomyHealthModal({ ...plugin, getTaxonomyHealthFindings: () => findings } as unknown as EntVaultCommandCenterPlugin)
+        : new TaxonomyRepairPreviewModal(modalPlugin, repair, () => undefined);
+    } else if (kind === "membership-explanation") {
+      openedModal = new MembershipExplanationModal(modalPlugin.app, records[0], data);
+    } else if (kind === "note-membership") {
+      openedModal = new NoteMembershipModal({
+        app: modalPlugin.app, noteOrganizerRestrictionReason: () => null, openNoteOrganizer: () => undefined,
+        getNoteOrganizerMembershipSummary: (path) => summarizeNoteOrganizerMembership(path, [
+          { baseId: store.activeBaseId, name: data.settings.workspaceName, data, record: records[0] },
+        ], store.activeBaseId),
+      }, files[0].path);
+    } else if (kind === "created-note-recovery") {
+      openedModal = new CreatedNoteRecoveryModal(modalPlugin.app, files[0].path, "Synthetic failure", async () => undefined, () => undefined);
+    } else if (kind === "record-picker") {
+      return openPicker(new RecordPickerModal(modalPlugin.app, records, "Choose parent", "Search", () => undefined));
+    } else if (kind === "vault-file-picker") {
+      return openPicker(new VaultFilePickerModal(modalPlugin.app, files, "Choose a note", () => undefined));
     } else if (kind === "setup") {
       openedModal = new WorkspaceSetupModal(app as never, data.settings, () => undefined);
     } else if (kind === "export") {
@@ -849,7 +920,7 @@ const harness = {
       openedModal = new CreateKnowledgeBaseModal(modalPlugin);
     } else if (kind === "manage-bases") {
       const archived = createKnowledgeBaseEntry(migrateData(null), "archived-base", 2);
-      archived.data.settings.workspaceName = "Archived workspace";
+      archived.data.settings.workspaceName = pathScenario && rtl ? "دليل المبتدئين (نسخة تجريبية)" : "Archived workspace";
       archived.archivedAt = 3;
       const managerPlugin = {
         ...plugin,
@@ -860,9 +931,9 @@ const harness = {
     } else if (kind === "topic-editor") {
       const domain = DOMAIN_DEFINITIONS[0].name;
       openedModal = new TopicEditorModal(app as never, {
-        mode: "proposal", title: "Create topic proposal", submitLabel: "Create in Topic Inbox", proposalFolder: "Inbox",
+        mode: "proposal", title: "Create topic proposal", submitLabel: "Create in Topic Inbox", proposalFolder: pathScenario ? folder : "Inbox",
         canonicalRecords: records.slice(0, 4).map((item) => ({ ...item, domain })),
-        initial: { title: "Made-up topic", domain }, validate: () => null, onSubmit: () => undefined,
+        initial: { title: pathScenario ? files[0].basename : "Made-up topic", domain }, validate: () => null, onSubmit: () => undefined,
       });
     } else if (kind === "quick-append") {
       openedModal = new QuickAppendModal(app as never, {
@@ -870,7 +941,7 @@ const harness = {
           { id: "questions", label: "Questions", style: "checkbox", includeDate: false, archived: false },
           { id: "thoughts", label: "Thoughts", style: "bullet", includeDate: true, archived: false },
         ],
-        file: files[0], initialDate: "2026-11-01", onSubmit: () => undefined,
+        file: files[0], initialDate: "2026-11-01", onSubmit: submit,
       } as never);
     } else if (kind === "legacy-review") {
       const plan = {
@@ -882,7 +953,7 @@ const harness = {
       };
       const reviewHost = { ...plugin, getLegacyIndexReviewPlans: () => [plan], applyLegacyIndexReview: async () => undefined, keepLegacyIndexSource: async () => undefined };
       openedModal = new LegacyIndexReviewModal(reviewHost as never, plan);
-    } else if (kind === "index-manager" || kind === "index-manager-sources") {
+    } else if (kind === "index-manager" || kind === "index-manager-sources" || kind === "index-manager-available" || kind === "index-manager-hidden") {
       const indexFolderSources: typeof data.indexFolderSources = [
         { id: "inherited", path: "Research", origin: "legacy-primary-folder" },
         { id: "linked", path: "مجلد تجريبي", origin: "user" },
@@ -892,17 +963,31 @@ const harness = {
         ...app.vault,
         getAbstractFileByPath: (path: string) => app.vault.getAbstractFileByPath(path) ?? folders.find((folder) => folder.path === path) ?? null,
       };
-      const managerPlugin = { ...plugin, app: { ...app, vault }, data: { ...data, indexFolderSources } };
-      openedModal = new IndexManagerModal(managerPlugin as unknown as EntVaultCommandCenterPlugin, kind === "index-manager-sources" ? "sources" : undefined);
+      const excludedIndexPaths = kind === "index-manager-hidden" ? [files[0].path] : data.excludedIndexPaths;
+      const managerPlugin = { ...plugin, app: { ...app, vault }, data: { ...data, indexFolderSources, excludedIndexPaths } };
+      const tab = kind === "index-manager-sources" ? "sources" : kind === "index-manager-available" ? "available"
+        : kind === "index-manager-hidden" ? "hidden" : "indexed";
+      openedModal = new IndexManagerModal(managerPlugin as unknown as EntVaultCommandCenterPlugin, tab);
     } else if (kind === "sync") {
       openedModal = new SyncRecoveryCenterModal(modalPlugin);
     } else if (kind === "whats-new") {
       openedModal = new UpdateAnnouncementModal(app as never, UPDATE_ANNOUNCEMENT_0_28_0);
+    } else if (kind === "quick-organizer" && pathScenario) {
+      const host: NoteOrganizerHost = { ...organizerHost, getBases: () => [{
+        id: store.activeBaseId, name: data.settings.workspaceName, current: true, indexName: "Knowledge Index",
+        indexHeadings: [{ id: "sample", name: rtl ? "عنوان رئيسي تجريبي" : "Sample heading", subheadings: [] }],
+        initialPrimary: { mode: "index", libraryId: null, headingId: "sample", subheadingId: null },
+        libraries: [], collections: [],
+      }] };
+      organizer = new NoteOrganizerModal(host, { singleNote: true, source: "file-menu", preselectedPaths: [files[0].path] });
+      openedModal = organizer;
     } else if (kind === "quick-organizer") {
       organizer = new NoteOrganizerModal(quickOrganizerHost, { singleNote: true, source: "file-menu", preselectedPaths: [quickNotePath] });
       openedModal = organizer;
     } else {
-      organizer = new NoteOrganizerModal(organizerHost, { preselectedPaths: [files[0].path, files[1].path] });
+      const host = kind === "organizer-empty" ? { ...organizerHost, getVaultSnapshot: () => [] } : organizerHost;
+      const preselectedPaths = kind === "organizer" ? files.slice(0, pathScenario ? 3 : 2).map((file) => file.path) : [];
+      organizer = new NoteOrganizerModal(host, { preselectedPaths });
       openedModal = organizer;
     }
     openedModal.open();
@@ -954,6 +1039,7 @@ const harness = {
   snapshot() { return { activeTab: data.activeTab, recordCount: records.length, selectedPath: data.selectedPath, submittedTitles, completedImportActions }; },
 };
 Object.assign(window, { kbccBrowserHarness: harness });
+export type BrowserHarness = typeof harness;
 void view.onOpen().then(() => { harness.ready = true; });
 
 // Shared synthetic scene for tests that substitute a real plugin service.
