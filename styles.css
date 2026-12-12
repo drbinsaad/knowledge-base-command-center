@@ -5742,6 +5742,7 @@
 
 .ent-cc-note-organizer-selected-item > span {
   overflow: hidden;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -6105,6 +6106,16 @@
   flex: 0 0 auto;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .ent-cc-note-organizer-modal:not(.is-single-note) {
+    padding-inline: 8px;
+  }
+
+  .ent-cc-note-organizer-browser {
+    padding-inline: 4px;
+  }
 }
 
 @media (max-width: 760px), (pointer: coarse) {
