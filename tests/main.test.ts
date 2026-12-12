@@ -14313,12 +14313,16 @@ test("a store save preserves committed backup authority before primary and advan
   const adapterWrites: Array<{ path: string; content: string }> = [];
   const legacy = migrateData(null);
   legacy.settings.workspaceName = "Backup ordering";
+  let primaryText: string | null = null; // like the host, a saved data.json can be read back
   const app = {
     vault: {
       ...emptyWritableTestVault(),
       adapter: {
-        exists: async () => false,
-        read: async () => { throw new Error("missing"); },
+        exists: async (path: string) => path.endsWith("/data.json") && primaryText !== null,
+        read: async (path: string) => {
+          if (path.endsWith("/data.json") && primaryText !== null) return primaryText;
+          throw new Error("missing");
+        },
         write: async (path: string, content: string) => {
           events.push("backup");
           adapterWrites.push({ path, content });
@@ -14340,6 +14344,7 @@ test("a store save preserves committed backup authority before primary and advan
   plugin.saveData = async (value: unknown) => {
     events.push("save");
     savedData.push(structuredClone(value));
+    primaryText = JSON.stringify(value, undefined, 2);
   };
 
   await plugin.loadPluginData();
@@ -14417,16 +14422,23 @@ test("a direct save whose prerequisite backup fails rolls back without a false c
       adapter: { write(path: string, content: string): Promise<void>; exists(path: string): Promise<boolean>; read(path: string): Promise<string> };
     };
   };
+  let primaryText: string | null = null;
   app.vault.adapter = {
-    async exists(): Promise<boolean> { return false; },
-    async read(): Promise<string> { throw new Error("missing"); },
+    async exists(): Promise<boolean> { return primaryText !== null; },
+    async read(): Promise<string> {
+      if (primaryText !== null) return primaryText;
+      throw new Error("missing");
+    },
     async write(): Promise<void> {
       events.push("backup");
       if (rejectBackup) throw new Error("simulated prerequisite backup failure");
     },
   };
   (plugin.manifest as { dir?: string }).dir = ".obsidian/plugins/knowledge-base-command-center";
-  plugin.saveData = async (): Promise<void> => { events.push("primary"); };
+  plugin.saveData = async (value: unknown): Promise<void> => {
+    events.push("primary");
+    primaryText = JSON.stringify(value, undefined, 2);
+  };
 
   plugin.data.settings.workspaceName = "Rejected edit";
   await assert.rejects(plugin.savePluginData(), /backup could not be refreshed.*primary store was not written/is);
@@ -14698,12 +14710,14 @@ test("a torn data.json is recovered from the backup twin instead of read-only mo
   backupData.settings.workspaceName = "Recovered organization";
   const backupStore = createDefaultStore(backupData, 100, "vault-backup-restore");
   const adapterWrites: Array<{ path: string; content: string }> = [];
+  let primaryText: string | null = null; // the saved data.json can be read back
   const app = {
     vault: {
       ...emptyWritableTestVault(),
       adapter: {
-        exists: async (path: string) => path.endsWith("data.json.bak"),
+        exists: async (path: string) => path.endsWith("data.json.bak") || (path.endsWith("/data.json") && primaryText !== null),
         read: async (path: string) => {
+          if (path.endsWith("/data.json") && primaryText !== null) return primaryText;
           if (!path.endsWith("data.json.bak")) throw new Error("missing");
           return JSON.stringify(backupStore);
         },
@@ -14721,7 +14735,10 @@ test("a torn data.json is recovered from the backup twin instead of read-only mo
     { dir: ".obsidian/plugins/knowledge-base-command-center" } as never,
   ) as EntVaultCommandCenterPlugin & TestPluginBase;
   const savedData: unknown[] = [];
-  plugin.saveData = async (value: unknown) => { savedData.push(structuredClone(value)); };
+  plugin.saveData = async (value: unknown) => {
+    savedData.push(structuredClone(value));
+    primaryText = JSON.stringify(value, undefined, 2);
+  };
   plugin.loadData = async () => { throw new Error("Unexpected end of JSON input"); };
 
   const result = await plugin.loadPluginData();
@@ -16402,7 +16419,11 @@ function missingPrimaryWithBackup(options: {
   const plugin = new EntVaultCommandCenterPlugin(app as never, { dir } as never) as EntVaultCommandCenterPlugin & TestPluginBase;
   plugin.loadedData = null;
   const primaryWrites: unknown[] = [];
-  plugin.saveData = async (value: unknown) => { primaryWrites.push(structuredClone(value)); };
+  // Like the host: the saved value really lands in data.json (T37 reads it back).
+  plugin.saveData = async (value: unknown) => {
+    primaryWrites.push(structuredClone(value));
+    files.set(`${dir}/data.json`, JSON.stringify(value, undefined, 2));
+  };
   return { plugin, files, writes, primaryWrites, dir, reads };
 }
 

@@ -725,6 +725,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   private semanticConflictRescueFailed = false;
   /** Sticky until restart: data.json may contain a write whose compensation is unproven. */
   private persistenceUncertain = false;
+  /** A save was recorded as rejected because its read-back failed; no compensating write may follow until a save is confirmed. */
+  private unconfirmedSaveRecorded = false;
   /** Exact .bak text this instance last wrote and the Sync generation it was written under; never proof that a kept copy exists. */
   private ownBackupWrite: { text: string; generation: number } | null = null;
   private lastConflictRescueStore = "";
@@ -1906,6 +1908,19 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     }
   }
 
+  /**
+   * Obsidian 1.15.1's saveLocalStorage swallows a full-storage error and
+   * loadLocalStorage then gives null. Used only where the write must be
+   * crash-safe: read it back and throw when it did not stay.
+   */
+  private saveLocalStorageConfirmed(key: string, value: unknown): void {
+    this.app.saveLocalStorage(key, value);
+    if (typeof this.app.loadLocalStorage !== "function") return;
+    if (canonicalJsonString(this.app.loadLocalStorage(key)) !== canonicalJsonString(value)) {
+      throw new Error("This device's storage is full, so the change could not be made safely. Nothing was changed. Free some space and try again.");
+    }
+  }
+
   private storeDeviceLocalState(
     state: DeviceLocalPluginState,
     requireStorage = false,
@@ -1929,7 +1944,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // reconciler/finalizer may replace a staged journal.
     if (this.stagedRequiredUndoBatchCommit && !allowPendingBatchResolution) return;
     if (typeof this.app.saveLocalStorage === "function") {
-      this.app.saveLocalStorage(DEVICE_LOCAL_STATE_KEY, state);
+      if (requireStorage) this.saveLocalStorageConfirmed(DEVICE_LOCAL_STATE_KEY, state);
+      else this.app.saveLocalStorage(DEVICE_LOCAL_STATE_KEY, state);
     } else if (requireStorage) {
       throw new Error("Device-local storage is unavailable.");
     }
@@ -2094,6 +2110,23 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     return this.pendingVaultRenames;
   }
 
+  /**
+   * KBCC's own note moves cannot be undone by KBCC once Obsidian has renamed
+   * the file, and the repair journal is written only after that. Before such a
+   * move, check that device storage can hold a few more kilobytes; refuse the
+   * move if it cannot. The probe key is removed again.
+   */
+  private assertRenameJournalRoom(): void {
+    if (this.deviceLocalPersistenceSuppressed) throw new Error("Device-local persistence is suppressed for this session, so the note was not moved.");
+    if (typeof this.app.saveLocalStorage !== "function") return;
+    const key = `${VAULT_RENAME_JOURNAL_KEY}.room-check`;
+    try {
+      this.saveLocalStorageConfirmed(key, "x".repeat(8192));
+    } finally {
+      this.app.saveLocalStorage(key, null);
+    }
+  }
+
   private writeVaultRenameJournal(renames: readonly PendingVaultRename[]): void {
     if (this.deviceLocalPersistenceSuppressed) {
       throw new Error("Device-local persistence is suppressed for this session.");
@@ -2117,7 +2150,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // App.saveLocalStorage is synchronous. The physical rename is never sent
     // to the async repair queue until this call has returned successfully (or
     // the user has been explicitly warned that restart safety is unavailable).
-    this.app.saveLocalStorage(VAULT_RENAME_JOURNAL_KEY, journal);
+    this.saveLocalStorageConfirmed(VAULT_RENAME_JOURNAL_KEY, journal);
     this.retainedVaultRenameJournal = journal;
   }
 
@@ -2127,7 +2160,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     try {
       if (this.deviceLocalPersistenceSuppressed) throw new Error("Device-local persistence is suppressed for this session.");
       if (typeof this.app.saveLocalStorage !== "function") throw new Error("Obsidian's device-local storage API is unavailable.");
-      this.app.saveLocalStorage(VAULT_RENAME_JOURNAL_KEY, journal);
+      this.saveLocalStorageConfirmed(VAULT_RENAME_JOURNAL_KEY, journal);
       return true;
     } catch (error) {
       console.error("Knowledge Base Command Center could not persist a vault-rename repair journal", error);
@@ -2244,7 +2277,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     const bound = createVaultRenameJournalForScope({ kind: "bound", vaultId }, journal.renames);
     try {
       if (typeof this.app.saveLocalStorage !== "function") throw new Error("Obsidian's device-local storage API is unavailable.");
-      this.app.saveLocalStorage(VAULT_RENAME_JOURNAL_KEY, bound);
+      this.saveLocalStorageConfirmed(VAULT_RENAME_JOURNAL_KEY, bound);
     } catch (error) {
       // Keep bootstrap scope and defer repair; a crash now cannot claim completion.
       console.error("Knowledge Base Command Center could not bind its vault-rename repair journal", error);
@@ -3814,7 +3847,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         liveEntry.semanticHash = rollbackEntryBeforeAttempt.semanticHash;
         liveEntry.semanticLineage = [...rollbackEntryBeforeAttempt.semanticLineage];
         if (this.store.activeBaseId === baseId) this.useActiveData(restoredData);
-        const compensationNeeded = this.advanceRejectedSemanticAttempts();
+        // A save that never reached data.json, or whose read-back failed, is
+        // never compensated: the file on disk may be one KBCC did not read.
+        const compensationNeeded = !primaryStoreWriteWasNotAttempted(error)
+          && this.advanceRejectedSemanticAttempts();
         if (!this.externalReloadBusy) {
           if (compensationNeeded) {
             try {
@@ -3869,6 +3905,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     if (this.rejectedSemanticAttemptsByBase.size === 0) return;
     if (this.unloaded) throw new Error("This plugin instance was unloaded before its rollback could be saved.");
     if (this.dataCompatibilityWarning) throw new Error(this.dataCompatibilityWarning);
+    if (this.unconfirmedSaveRecorded) {
+      // The file on disk may be one KBCC did not read: record only, never write.
+      this.persistDeviceLocalStateSafely();
+      return;
+    }
     const changed = this.advanceRejectedSemanticAttempts();
     if (this.externalReloadBusy) return;
     if (!changed) {
@@ -4180,6 +4221,59 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     }
   }
 
+  /**
+   * Obsidian 1.15.1 swallows data.json write errors, so saveData always
+   * resolves. Read the file back and say what is on disk: "ok" (our snapshot),
+   * "unchanged" (exactly the last committed authority: our write never
+   * landed), "differs" (some other readable file, e.g. from Sync) or
+   * "unreadable" (missing, cut short or unreadable).
+   */
+  private async readBackPrimary(expected: unknown, committed: unknown): Promise<"ok" | "unchanged" | "differs" | "unreadable"> {
+    const dir = this.manifest.dir;
+    if (!dir) return "ok";
+    let found: unknown;
+    try {
+      found = JSON.parse(await this.app.vault.adapter.read(normalizePath(`${dir}/data.json`))) as unknown;
+    } catch {
+      return "unreadable";
+    }
+    const text = canonicalJsonString(found);
+    if (text === canonicalJsonString(expected)) return "ok";
+    return committed && text === canonicalJsonString(committed) ? "unchanged" : "differs";
+  }
+
+  /**
+   * Throws unless data.json now holds `snapshot`. Never writes. A failed
+   * confirmation never triggers a compensating write: the file on disk is
+   * either still the last committed one, unreadable, or one KBCC has not
+   * parsed (Sync, possibly newer data), and none of those may be replaced.
+   */
+  private async confirmPrimaryWrite(snapshot: PluginStore, startReload: boolean): Promise<void> {
+    const committed = this.committedStoreSnapshot;
+    const state = await this.readBackPrimary(snapshot, committed);
+    if (state === "ok") return;
+    const text = "Your last change could not be confirmed as saved, so it was undone on screen. Check that the device has free space and that Sync has finished, then try again.";
+    // Our write may have reached Sync before the file changed or became
+    // unreadable: keep its record so that edit cannot come back through a
+    // merge. Recording never writes. The callers' compensating write is
+    // skipped for "unchanged" and "unreadable" (marked below), and for
+    // "differs" a reload is running or editing is stopped.
+    this.recordRejectedSemanticAttempts(snapshot);
+    this.unconfirmedSaveRecorded = true;
+    if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
+    // Another file arrived. The host may not tell us (it just stamped its own
+    // write time), so start the Sync reload ourselves, never awaited here.
+    // Without a baseline to merge against, or inside a reload, nothing can
+    // safely continue: the plain error makes the callers go read-only.
+    if (!startReload || !committed) {
+      const stopped = `${text} A different data.json arrived while saving, so knowledge bases stay read-only until Obsidian is restarted.`;
+      this.markPersistenceUncertain(stopped);
+      throw new Error(stopped);
+    }
+    void this.onExternalSettingsChange();
+    throw markPrimaryStoreWriteNotAttempted(new ExternalSettingsSupersededError(text));
+  }
+
   private async saveExplicitStoreSnapshot(
     sourceStore: PluginStore,
     allowDuringExternalReload = false,
@@ -4230,12 +4324,14 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         // a partially completed write can still have replaced data.json.
         this.adapterWriteGeneration += 1;
       }
+      await this.confirmPrimaryWrite(snapshot, !allowDuringExternalReload);
       if (guardExternalGeneration && externalGeneration !== this.externalChangeGeneration) {
         this.recordRejectedSemanticAttempts(snapshot);
         throw new ExternalSettingsSupersededError("Knowledge-base data changed through Sync while this edit was saving. The local edit was rolled back; try it again after the synced copy reloads.");
       }
       this.committedStoreSnapshot = cloneJsonValue(snapshot);
       this.rollbackStoreSnapshot = cloneJsonValue(snapshot);
+      this.unconfirmedSaveRecorded = false;
       this.clearSupersededRejectedAttempts(snapshot);
       if (!allowDuringExternalReload) this.recordLocalSuccessfulSave();
       // A multi-base batch preflight already wrote the only crash-safe local
@@ -4409,6 +4505,9 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         await this.saveData(snapshot);
       } finally {
         this.adapterWriteGeneration += 1;
+      }
+      if (await this.readBackPrimary(snapshot, null) !== "ok" && expectedExternalGeneration === this.externalChangeGeneration) {
+        throw new Error("The captured data.json could not be confirmed after it was restored.");
       }
       if (expectedExternalGeneration !== this.externalChangeGeneration) {
         throw new ExternalSettingsSupersededError("A newer synced settings file arrived while the captured file was being restored.");
@@ -6937,7 +7036,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           if (envelopeRollback.unsafeReason) {
             this.markPersistenceUncertain(`${envelopeRollback.unsafeReason} Knowledge bases remain read-only until Obsidian is restarted after the plugin data.json and a same-vault recovery are preserved.`);
           } else {
-            const compensationNeeded = this.advanceRejectedSemanticAttempts() || envelopeRollback.changed;
+            // A save KBCC knows never reached data.json (or whose read-back
+            // failed) is recorded but never compensated: the file on disk may be
+            // one KBCC did not read. The next ordinary save advances past it.
+            const compensationNeeded = primaryWriteMayHaveBeenAttempted
+              && (this.advanceRejectedSemanticAttempts() || envelopeRollback.changed);
             if (compensationNeeded && !this.externalReloadBusy) {
               try {
                 await this.saveStoreSnapshot();
@@ -10274,7 +10377,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         // captured before the adapter save could replace it. Avoid writing a
         // second stale rollback snapshot; the reload below will merge the
         // restored in-memory store and persist the authoritative result.
-        if (!storeSaveAttempted) {
+        if (!storeSaveAttempted || primaryStoreWriteWasNotAttempted(error)) {
           // A required-Undo localStorage preflight failed before saveData was
           // entered. The restored semantic store is already authoritative, so
           // publishing a causal compensation would invent a write attempt and
@@ -11362,6 +11465,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     const originalPath = source.path;
     const createdFolders: TFolder[] = [];
     let rollbackExpectedContent = originalContent;
+    this.assertRenameJournalRoom();
     try {
       await this.ensureFolder(destination.substring(0, destination.lastIndexOf("/")), createdFolders);
       this.assertNoteOperationFile(source, originalPath, "The proposal note");
@@ -11481,6 +11585,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     let rollbackExpectedContent = originalContent;
     try {
       if (destination !== originalPath) {
+        this.assertRenameJournalRoom();
         await this.ensureFolder(destination.substring(0, destination.lastIndexOf("/")), createdFolders);
         this.assertNoteOperationFile(source, originalPath, "The canonical note");
         await this.app.fileManager.renameFile(source, destination);
