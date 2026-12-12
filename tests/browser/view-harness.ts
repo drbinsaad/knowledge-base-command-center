@@ -881,7 +881,7 @@ const harness = {
         })),
       };
       const reviewHost = { ...plugin, getLegacyIndexReviewPlans: () => [plan], applyLegacyIndexReview: async () => undefined, keepLegacyIndexSource: async () => undefined };
-      openedModal = new LegacyIndexReviewModal(reviewHost as never, plan as never);
+      openedModal = new LegacyIndexReviewModal(reviewHost as never, plan);
     } else if (kind === "index-manager" || kind === "index-manager-sources") {
       const indexFolderSources: typeof data.indexFolderSources = [
         { id: "inherited", path: "Research", origin: "legacy-primary-folder" },
