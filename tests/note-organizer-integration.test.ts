@@ -1288,7 +1288,11 @@ test("real Organizer commit persists once, finalizes its bounded batch journal, 
   const plugin = new EntVaultCommandCenterPlugin(app as never, manifest);
   const harness = plugin as unknown as OrganizerPluginHarness;
   const primarySaves: unknown[] = [];
-  plugin.saveData = async (value: unknown) => { primarySaves.push(structuredClone(value)); };
+  plugin.saveData = async (value: unknown) => {
+    primarySaves.push(structuredClone(value));
+    // Like the host, the saved value really lands in data.json (T37 reads it back).
+    adapterFiles.set(`${(manifest as { dir: string }).dir}/data.json`, JSON.stringify(value, undefined, 2));
+  };
   harness.loadedData = store;
   await harness.loadPluginData(false);
 

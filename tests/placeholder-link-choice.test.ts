@@ -8,6 +8,7 @@ import EntVaultCommandCenterPlugin from "../src/main";
 import { EntVaultCommandCenterView } from "../src/view";
 import { createFakeDom } from "./support/fake-dom";
 import { asRawPortableIndexDraft } from "./support/legacy-fixtures.ts";
+import { hostLocalStorage } from "./support/host-local-storage.ts";
 
 // WF-10 fixtures P1-P6 (synthetic). Modals are observed through their prototypes; nothing is auto-chosen.
 interface Captured {
@@ -313,7 +314,7 @@ test("WF10 P6 the real link keeps placement, leaves file bytes untouched, and Un
   const bytes = "synthetic note body";
   let writes = 0;
   const app = {
-    loadLocalStorage: () => null, saveLocalStorage: () => undefined,
+    ...hostLocalStorage(),
     vault: {
       configDir: ".obsidian",
       getAbstractFileByPath: (path: string) => path === file.path ? file : null,
