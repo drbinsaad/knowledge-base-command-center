@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import test, { type TestContext } from "node:test";
@@ -688,6 +688,7 @@ test("review and release automation is reproducible and least-privilege", async 
   assert.deepEqual(releaseWorkflow.match(/^ {4}permissions:\n(?:^ {6}[\w-]+: (?:read|write)\n)+/gm), [
     "    permissions:\n      contents: read\n",
     "    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n",
+    "    permissions:\n      contents: read\n      attestations: read\n",
   ]);
   assert.match(releaseWorkflow, /fetch-depth: 0/);
   assert.match(releaseWorkflow, /verify-tag-ancestry\.mjs/);
@@ -717,4 +718,149 @@ test("mobile-affecting pull requests require a physical-iPhone sign-off", async 
   assert.match(template, /Checklist result and tester/);
   assert.match(template, /Device \/ iOS \/ Obsidian versions/);
   assert.match(template, /Evidence or follow-up issue link/);
+});
+
+// GH57b: the after-release check is the last job of the release robot.
+const checkoutPin = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
+
+test("the release robot ends with a read-only job that verifies the published release", async () => {
+  const workflow = await readFile(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  const jobs = workflow.split("\n  verify-published:\n");
+  assert.equal(jobs.length, 2, "release.yml must have exactly one verify-published job");
+  const [before, job] = jobs;
+  assert.ok(before.includes("\n  release:\n"), "verify-published comes after the release job");
+  assert.doesNotMatch(job, /^ {2}\S/m, "verify-published must be the last job");
+  assert.match(job, /^ {4}needs: release$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n(?: {6}attestations: read\n)?(?! {6}\S)/m, "least permissions: read only");
+  assert.doesNotMatch(job, /: write|continue-on-error|if: always\(\)|actions\/(?!checkout@)/, "no write permission, no softened failure, no extra action");
+  const uses = [...job.matchAll(/^[ \t]*uses:[ \t]*(.+)$/gm)].map((match) => match[1].trim());
+  assert.deepEqual(uses, [checkoutPin], "only the checkout action, pinned like the existing one");
+  assert.match(job, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(job, /GH_REPO: \$\{\{ github\.repository \}\}/);
+  assert.match(job, /run: node scripts\/verify-published-release\.mjs "\$GITHUB_REF_NAME"/);
+  assert.doesNotMatch(job, /gh release (?:edit|delete|create|upload)|gh api[^\n]*(?:-X|--method)|git push|git tag/, "a red result must change nothing in the release");
+});
+
+test("the plugin source makes no request to the release page", async () => {
+  const script = await readFile(path.join(root, "scripts", "verify-published-release.mjs"), "utf8");
+  assert.match(script, /gh attestation verify|"attestation", "verify"/);
+  const source = await readFile(path.join(root, "src", "update-announcement.ts"), "utf8");
+  assert.doesNotMatch(source, /verify-published-release|attestation/);
+});
+
+const releaseFiles = {
+  "main.js": "console.log('built');\n",
+  "manifest.json": '{"id":"x","version":"1.2.3"}\n',
+  "styles.css": ".a{color:red}\n",
+};
+const notes = "### Added\n\n- Something new.";
+
+async function publishedCheck(t: TestContext, options: { drop?: string; extra?: boolean; corrupt?: string; body?: string; draft?: boolean; prerelease?: boolean; immutable?: boolean; failAttest?: string; badTagPage?: boolean; redirectTagPage?: boolean; dupSums?: boolean } = {}) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "kbcc-published-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const { createHash } = await import("node:crypto");
+  const { createServer } = await import("node:http");
+  const { mkdir, writeFile, copyFile, chmod } = await import("node:fs/promises");
+  const work = path.join(dir, "work");
+  const assetsDir = path.join(dir, "assets");
+  await mkdir(path.join(work, "scripts"), { recursive: true });
+  await mkdir(assetsDir);
+  await writeFile(path.join(work, "manifest.json"), '{"version":"1.2.3"}\n');
+  await writeFile(path.join(work, "CHANGELOG.md"), `# Changelog\n\n## 1.2.3\n\n${notes}\n\n## 1.2.2\n\n- Old.\n`);
+  await copyFile(path.join(root, "scripts", "extract-release-notes.mjs"), path.join(work, "scripts", "extract-release-notes.mjs"));
+  const sums: string[] = [];
+  for (const [name, text] of Object.entries(releaseFiles)) {
+    sums.push(`${createHash("sha256").update(text).digest("hex")}  ${name}`);
+    await writeFile(path.join(assetsDir, name), name === options.corrupt ? `${text}tampered` : text);
+  }
+  if (options.dupSums) sums.push(sums[0].replace(/^[0-9a-f]{64}/, "0".repeat(64)));
+  await writeFile(path.join(assetsDir, "SHA256SUMS.txt"), `${sums.join("\n")}\n`);
+  const names = ["main.js", "manifest.json", "styles.css", "SHA256SUMS.txt"].filter((name) => name !== options.drop);
+  if (options.extra) names.push("extra.txt");
+  const release = {
+    draft: options.draft ?? false,
+    prerelease: options.prerelease ?? false,
+    immutable: options.immutable ?? true,
+    tag_name: "1.2.3",
+    body: options.body ?? `${notes}\n`,
+    assets: names.map((name) => ({ name })),
+  };
+  await writeFile(path.join(dir, "release.json"), JSON.stringify(release));
+  const gh = path.join(dir, "gh");
+  await writeFile(gh, `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const args = process.argv.slice(2);
+const dir = ${JSON.stringify(dir)};
+fs.appendFileSync(path.join(dir, "calls.log"), args.join(" ") + "\\n");
+if (args[0] === "api") { process.stdout.write(fs.readFileSync(path.join(dir, "release.json"), "utf8")); process.exit(0); }
+if (args[0] === "release" && args[1] === "download") {
+  const out = args[args.indexOf("--dir") + 1];
+  for (const name of fs.readdirSync(path.join(dir, "assets"))) fs.copyFileSync(path.join(dir, "assets", name), path.join(out, name));
+  process.exit(0);
+}
+if (args[0] === "attestation" && args[1] === "verify") {
+  if (path.basename(args[2]) === ${JSON.stringify(options.failAttest ?? "")}) { console.error("no attestation found"); process.exit(1); }
+  process.exit(0);
+}
+console.error("unexpected gh call: " + args.join(" ")); process.exit(2);
+`);
+  await chmod(gh, 0o755);
+  const server = createServer((request, response) => {
+    response.statusCode = !options.badTagPage && request.url === "/drbinsaad/example/releases/tag/1.2.3" ? (options.redirectTagPage ? 302 : 200) : 404;
+    if (options.redirectTagPage) response.setHeader("location", "/missing");
+    response.end("page");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConnections(); }));
+  const port = (server.address() as { port: number }).port;
+  const run = (tag = "1.2.3") => new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
+    const child = spawn(process.execPath, [path.join(root, "scripts", "verify-published-release.mjs"), tag], {
+      cwd: work,
+      env: { ...process.env, GITHUB_REF_NAME: "", GITHUB_REPOSITORY: "", GH_BIN: gh, GH_REPO: "drbinsaad/example", GITHUB_SERVER_URL: `http://127.0.0.1:${port}`, RELEASE_CHECK_ATTEMPTS: "1", RELEASE_CHECK_DELAY_MS: "0" },
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += String(chunk); });
+    child.stderr.on("data", (chunk) => { stderr += String(chunk); });
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+  return { run, dir };
+}
+
+test("the published-release check passes when every fact matches", async (t) => {
+  const { run, dir } = await publishedCheck(t);
+  const result = await run();
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  const calls = await readFile(path.join(dir, "calls.log"), "utf8");
+  for (const name of ["main.js", "manifest.json", "styles.css", "SHA256SUMS.txt"]) assert.match(calls, new RegExp(`attestation verify \\S*${name.replace(".", "\\.")} --repo drbinsaad/example --signer-workflow drbinsaad/example/\\.github/workflows/release\\.yml --source-ref refs/tags/1\\.2\\.3 --deny-self-hosted-runners`));
+});
+
+for (const [label, options, message] of [
+  ["a missing asset", { drop: "styles.css" }, /exactly these four files/],
+  ["an extra asset", { extra: true }, /exactly these four files/],
+  ["a changed downloaded file", { corrupt: "main.js" }, /main\.js.*SHA256SUMS\.txt/],
+  ["a missing attestation", { failAttest: "styles.css" }, /attestation.*styles\.css/],
+  ["notes that differ from the changelog", { body: "Edited by hand\n" }, /release notes/],
+  ["a draft release", { draft: true }, /draft/],
+  ["a pre-release", { prerelease: true }, /pre-release/],
+  ["a release that is not immutable", { immutable: false }, /immutable/],
+  ["a tag address that does not open", { badTagPage: true }, /tag address/],
+  ["a tag address that only redirects", { redirectTagPage: true }, /tag address/],
+  ["notes with extra leading spaces", { body: `  ${notes}\n` }, /release notes/],
+  ["a repeated line in SHA256SUMS.txt", { dupSums: true }, /more than once/],
+] as const) {
+  test(`the published-release check fails on ${label}`, async (t) => {
+    const { run } = await publishedCheck(t, options);
+    const result = await run();
+    assert.notEqual(result.status, 0, "must fail");
+    assert.match(result.stderr, message);
+  });
+}
+
+test("the published-release check requires a tag argument", async (t) => {
+  const { run } = await publishedCheck(t);
+  const result = await run("");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /A release tag is required/);
 });

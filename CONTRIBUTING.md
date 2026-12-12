@@ -107,4 +107,6 @@ If the run fails before publication for another reason, such as a network or Git
 
 If you push a tag by mistake before publication, never move it. The repository owner can turn off the tag rule in GitHub to delete that one unpublished tag, then immediately turn the rule back on. Skip that version number.
 
+After publication the release workflow runs a last job, "Verify the published release". It opens the tag address and checks that the release is not a draft or pre-release, is marked immutable, has exactly the four files, that the downloaded files match `SHA256SUMS.txt`, that all four attestations verify, and that the release notes equal the changelog extract. A red result only marks the run red: it changes nothing in the release. To rerun it, use "Re-run failed jobs" on the workflow run; it is read-only and safe to repeat. If it stays red, do not edit the release: look at the log, and fix a real problem with the next patch version.
+
 Leave published releases unchanged. Never move, delete, or re-push a published version tag. To fix a bad release, publish the next patch version.
