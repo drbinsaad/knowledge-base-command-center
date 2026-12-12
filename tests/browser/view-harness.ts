@@ -1,6 +1,6 @@
 import { Platform, Setting, type Modal, type SettingDefinitionItem, type SettingGroup } from "obsidian";
 import * as obsidianHost from "obsidian";
-import { TFile, TestHarnessError } from "./obsidian-browser";
+import { TFile, TFolder, TestHarnessError } from "./obsidian-browser";
 
 // The harness imports TFile from the esbuild override module directly; the
 // production code imports it through the "obsidian" alias. They must be one
@@ -14,6 +14,8 @@ import { buildCurriculumTree, canonicalJsonString, childSubheadings, clonePerson
 import { BoundedKnowledgeBaseSearchCollector } from "../../src/search";
 import { KnowledgeNoteModal, StringPickerModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
 import { ExportImportCenterModal } from "../../src/portability-modal";
+import { PortfolioTransferModal } from "../../src/portfolio-modal";
+import { IndexManagerModal } from "../../src/index-manager";
 import { AttachmentImportModal } from "../../src/attachment-modal";
 import { AttachmentLinkInsertionError } from "../../src/attachment";
 import { SyncRecoveryCenterModal } from "../../src/sync-recovery-modal";
@@ -92,6 +94,11 @@ data.activeTab = "curriculum";
 data.indexGroupOrder = ["Research"];
 data.portableIndex.libraries = [{ id: "reading", name: "Reading", singularName: "Reading note", icon: "book-open", order: 0, sourceKind: null, archivedAt: null }];
 data.portableIndex.libraryLayouts.reading = [];
+if (parameters.get("scenario") === "export-portfolio") {
+  data.portableIndex.libraries.push({
+    ...data.portableIndex.libraries[0], id: "archive", name: "Archived reading", order: 1, archivedAt: 2,
+  });
+}
 const records = Array.from({ length: count }, (_, index) => record(index));
 records.push(record(count, { path: "Reading/Search reference.md", title: "Search reference", libraryId: "reading", role: "library" }));
 records.push(record(count + 1, { path: portablePlaceholderPath("draft-search"), title: "Search draft", portableId: "draft-search", isPlaceholder: true }));
@@ -321,7 +328,7 @@ const plugin = {
   getVaultNoteFiles: () => files,
   getTemplateFiles: () => [],
   validateGenericNote: (value: { title: string }) => value.title.trim() ? null : "Enter a title.",
-  getLibraries: () => data.portableIndex.libraries,
+  getLibraries: (includeArchived = false) => data.portableIndex.libraries.filter((library) => includeArchived || library.archivedAt === null),
   getLibrary: (id: string) => data.portableIndex.libraries.find((library) => library.id === id) ?? null,
   getLibraryDisplayProfile: (id: string) => normalizeLibraryDisplayProfile(data.settings.libraryDisplayProfiles[id]),
   setLibraryDisplayProfile: async (id: string, profile: LibraryDisplayProfile | null) => {
@@ -802,7 +809,7 @@ const harness = {
   releaseSettingsSave() { releaseSettingsSave?.(); releaseSettingsSave = null; },
   settingsSnapshot() { return settingsActions; },
   async close() { settingsTab?.hide(); settingsContainer?.remove(); organizer?.dismissImmediately(); openedModal?.close(); await view.onClose(); },
-  openModal(kind: "note" | "setup" | "export" | "sync" | "organizer" | "quick-organizer" | "whats-new") {
+  openModal(kind: "note" | "setup" | "export" | "portfolio" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources") {
     openedModal?.close();
     if (kind === "note") {
       openedModal = new KnowledgeNoteModal(app as never, {
@@ -816,6 +823,20 @@ const harness = {
       openedModal = new WorkspaceSetupModal(app as never, data.settings, () => undefined);
     } else if (kind === "export") {
       openedModal = new ExportImportCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
+    } else if (kind === "portfolio") {
+      openedModal = new PortfolioTransferModal(plugin as unknown as EntVaultCommandCenterPlugin);
+    } else if (kind === "index-manager" || kind === "index-manager-sources") {
+      const indexFolderSources: typeof data.indexFolderSources = [
+        { id: "inherited", path: "Research", origin: "legacy-primary-folder" },
+        { id: "linked", path: "مجلد تجريبي", origin: "user" },
+      ];
+      const folders = indexFolderSources.map(({ path }) => new TFolder(path));
+      const vault = {
+        ...app.vault,
+        getAbstractFileByPath: (path: string) => app.vault.getAbstractFileByPath(path) ?? folders.find((folder) => folder.path === path) ?? null,
+      };
+      const managerPlugin = { ...plugin, app: { ...app, vault }, data: { ...data, indexFolderSources } };
+      openedModal = new IndexManagerModal(managerPlugin as unknown as EntVaultCommandCenterPlugin, kind === "index-manager-sources" ? "sources" : undefined);
     } else if (kind === "sync") {
       openedModal = new SyncRecoveryCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
     } else if (kind === "whats-new") {
