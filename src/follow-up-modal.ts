@@ -7,7 +7,7 @@ import {
   type FollowUpCategoryDefinition,
 } from "./follow-up";
 import { errorMessage } from "./model";
-import { calculateModalViewportLayout, ConfirmModal, setModalCloseBusy } from "./modals";
+import { calculateModalViewportLayout, ConfirmModal, renderPath, setModalCloseBusy } from "./modals";
 
 interface QuickAppendFormValue {
   categoryId: string;
@@ -124,7 +124,7 @@ export class QuickAppendModal extends FollowUpResponsiveModal {
     const context = body.createDiv({ cls: "ent-cc-catalog-context", attr: { role: "note" } });
     const icon = context.createSpan({ attr: { "aria-hidden": "true" } });
     setIcon(icon, "file-text");
-    context.createSpan({ text: this.options.file.path, attr: { dir: "auto" } });
+    renderPath(context.createSpan(), this.options.file.path);
 
     new Setting(body).setName("Category").addDropdown((dropdown) => {
       for (const category of categories) dropdown.addOption(category.id, category.label);

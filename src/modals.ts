@@ -24,6 +24,30 @@ import {
   VaultRecord,
 } from "./model";
 
+export function textDirection(value: string): "ltr" | "rtl" {
+  const first = value.match(/\p{L}/u)?.[0] ?? "";
+  return /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u.test(first) ? "rtl" : "ltr";
+}
+
+export function renderPath(parent: HTMLElement, path: string): void {
+  if (!parent.createEl) return parent.setText(path);
+  parent.empty();
+  parent.setAttribute("dir", textDirection(path));
+  path.split("/").forEach((part, index) => {
+    if (index) parent.createSpan({ text: "/" });
+    if (part) parent.createEl("bdi", { text: part });
+  });
+}
+
+export function renderPickerMeta(parent: HTMLElement, text: string, path: string): void {
+  const offset = path ? text.lastIndexOf(path) : -1;
+  const meta = parent.createDiv({ cls: "ent-cc-picker-meta", text: offset < 0 ? text : text.slice(0, offset) });
+  if (offset < 0) return;
+  renderPath(meta.createSpan(), path);
+  const suffix = text.slice(offset + path.length);
+  if (suffix) meta.createSpan({ text: suffix });
+}
+
 /**
  * Obsidian's picker matcher lowercases text but does not fold accents, Arabic
  * keyboard variants, or presentation forms. Use the same lookup key as the
@@ -442,7 +466,7 @@ export class RecordPickerModal extends NormalizedFuzzySuggestModal<VaultRecord> 
   renderSuggestion(match: FuzzyMatch<VaultRecord>, element: HTMLElement): void {
     const item = match.item;
     element.createDiv({ text: item.title });
-    element.createDiv({ cls: "ent-cc-picker-meta", text: [item.curriculumId, item.domain, item.path].filter(Boolean).join(" · ") });
+    renderPickerMeta(element, [item.curriculumId, item.domain, item.path].filter(Boolean).join(" · "), item.path);
   }
 
   onOpen(): void {
@@ -470,10 +494,7 @@ export class VaultFilePickerModal extends NormalizedFuzzySuggestModal<TFile> {
   renderSuggestion(match: FuzzyMatch<TFile>, element: HTMLElement): void {
     const item = match.item;
     element.createDiv({ text: item.basename });
-    element.createDiv({
-      cls: "ent-cc-picker-meta",
-      text: [this.itemAnnotation?.(item), item.path].filter(Boolean).join(" · "),
-    });
+    renderPickerMeta(element, [this.itemAnnotation?.(item), item.path].filter(Boolean).join(" · "), item.path);
   }
 
   onOpen(): void {
@@ -771,6 +792,7 @@ export class KnowledgeNoteModal extends Modal {
           this.updatePreview();
         });
         text.inputEl.setAttribute("aria-label", "Destination folder");
+        text.inputEl.dir = "auto";
       });
 
     new Setting(formBody)
@@ -926,7 +948,7 @@ export class KnowledgeNoteModal extends Modal {
   }
 
   private updatePreview(): void {
-    this.pathEl?.setText(genericNotePath(this.value.folder, this.value.title || `Untitled ${this.options.itemSingular}`));
+    if (this.pathEl) renderPath(this.pathEl, genericNotePath(this.value.folder, this.value.title || `Untitled ${this.options.itemSingular}`));
     this.errorEl?.setText("");
   }
 
@@ -1550,7 +1572,7 @@ export class TopicEditorModal extends Modal {
     const path = this.options.mode === "proposal"
       ? proposalPath(this.options.proposalFolder, this.value.title || "Untitled proposal")
       : canonicalPath(this.value, this.options.canonicalRoot) || "Choose a valid domain, ID, and title";
-    this.previewEl.setText(path);
+    renderPath(this.previewEl, path);
     this.detailsEl?.empty();
     for (const detail of this.options.previewDetails?.({ ...this.value }) ?? []) {
       const row = this.detailsEl?.createDiv({ cls: "ent-cc-promotion-preview-row" });

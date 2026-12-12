@@ -98,6 +98,7 @@ import {
   KnowledgeNoteModal,
   type NoteDestinationSeed,
   RecordPickerModal,
+  renderPath,
   StringPickerModal,
   TextPromptModal,
   TopicEditorModal,
@@ -6006,7 +6007,9 @@ export class EntVaultCommandCenterView extends ItemView {
   private inspectorField(parent: HTMLElement, label: string, value: string, className = ""): void {
     const row = parent.createDiv({ cls: `ent-cc-inspector-field ${className}`.trim() });
     row.createDiv({ cls: "ent-cc-inspector-label", text: label });
-    row.createDiv({ cls: "ent-cc-inspector-value", text: value, attr: { dir: "auto" } });
+    const field = row.createDiv({ cls: "ent-cc-inspector-value", attr: { dir: "auto" } });
+    if (className === "is-path") renderPath(field, value);
+    else field.setText(value);
   }
 
   private renderStudyActions(parent: HTMLElement, record: VaultRecord): void {

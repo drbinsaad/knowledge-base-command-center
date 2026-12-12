@@ -1,5 +1,6 @@
 import { App, Modal, Notice } from "obsidian";
 import { errorMessage } from "./model";
+import { renderPath } from "./modals";
 
 /** Recovery after a successful file write: never submit the creation form again. */
 export class CreatedNoteRecoveryModal extends Modal {
@@ -12,7 +13,7 @@ export class CreatedNoteRecoveryModal extends Modal {
     this.modalEl.addClass("ent-cc-modal");
     this.titleEl.setText("Note created — check its placement");
     this.contentEl.createEl("p", { text: "Your Markdown file is saved. Do not create it again. Open the note or retry organization when the plugin is writable." });
-    this.contentEl.createEl("p", { text: this.path, cls: "ent-cc-created-note-path", attr: { dir: "auto" } });
+    renderPath(this.contentEl.createEl("p", { cls: "ent-cc-created-note-path" }), this.path);
     this.contentEl.createEl("p", { text: this.reason, attr: { role: "status" } });
     const actions = this.contentEl.createDiv({ cls: "ent-cc-collection-actions" });
     const open = actions.createEl("button", { text: "Open saved note", type: "button" });

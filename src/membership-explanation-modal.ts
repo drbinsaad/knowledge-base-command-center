@@ -1,4 +1,5 @@
 import { Modal } from "obsidian";
+import { renderPath } from "./modals";
 import {
   explainIndexMembership,
   linkedSourceLabel,
@@ -30,10 +31,12 @@ export class MembershipExplanationModal extends Modal {
       text: "These are independent plugin facts. A folder shown only as the storage location does not add the note to the index.",
     });
     const facts = this.contentEl.createDiv({ cls: "ent-cc-manager-list ent-cc-membership-facts" });
-    const addFact = (title: string, detail: string): void => {
+    const addFact = (title: string, detail: string, isPath = false): void => {
       const item = facts.createDiv({ cls: "ent-cc-manager-diagnostic" });
       item.createEl("strong", { text: title });
-      item.createEl("p", { text: detail, attr: { dir: "auto" } });
+      const line = item.createEl("p", { attr: { dir: "auto" } });
+      if (isPath) renderPath(line, detail);
+      else line.setText(detail);
     };
     if (explanation.direct) {
       addFact("Added directly", "This exact subject stays in the Index until you explicitly remove its direct membership.");
@@ -63,6 +66,7 @@ export class MembershipExplanationModal extends Modal {
     addFact(
       "Storage location (not membership)",
       explanation.storagePath ?? "No Markdown file exists for this placeholder.",
+      Boolean(explanation.storagePath),
     );
     if (!hasIndexAuthority) {
       addFact("No active Index authority", "This record may be visible in another section, search result, or Library without belonging to the Index.");
