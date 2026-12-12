@@ -1,6 +1,6 @@
 import { Platform, Setting, type Modal, type SettingDefinitionItem, type SettingGroup } from "obsidian";
 import * as obsidianHost from "obsidian";
-import { TFile, TestHarnessError } from "./obsidian-browser";
+import { TFile, TFolder, TestHarnessError } from "./obsidian-browser";
 
 // The harness imports TFile from the esbuild override module directly; the
 // production code imports it through the "obsidian" alias. They must be one
@@ -14,6 +14,7 @@ import { buildCurriculumTree, canonicalJsonString, childSubheadings, clonePerson
 import { BoundedKnowledgeBaseSearchCollector } from "../../src/search";
 import { KnowledgeNoteModal, StringPickerModal, VaultFilePickerModal, WorkspaceSetupModal } from "../../src/modals";
 import { ExportImportCenterModal } from "../../src/portability-modal";
+import { IndexManagerModal } from "../../src/index-manager";
 import { AttachmentImportModal } from "../../src/attachment-modal";
 import { AttachmentLinkInsertionError } from "../../src/attachment";
 import { SyncRecoveryCenterModal } from "../../src/sync-recovery-modal";
@@ -802,7 +803,7 @@ const harness = {
   releaseSettingsSave() { releaseSettingsSave?.(); releaseSettingsSave = null; },
   settingsSnapshot() { return settingsActions; },
   async close() { settingsTab?.hide(); settingsContainer?.remove(); organizer?.dismissImmediately(); openedModal?.close(); await view.onClose(); },
-  openModal(kind: "note" | "setup" | "export" | "sync" | "organizer" | "quick-organizer" | "whats-new") {
+  openModal(kind: "note" | "setup" | "export" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources") {
     openedModal?.close();
     if (kind === "note") {
       openedModal = new KnowledgeNoteModal(app as never, {
@@ -816,6 +817,18 @@ const harness = {
       openedModal = new WorkspaceSetupModal(app as never, data.settings, () => undefined);
     } else if (kind === "export") {
       openedModal = new ExportImportCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
+    } else if (kind === "index-manager" || kind === "index-manager-sources") {
+      const indexFolderSources: typeof data.indexFolderSources = [
+        { id: "inherited", path: "Research", origin: "legacy-primary-folder" },
+        { id: "linked", path: "مجلد تجريبي", origin: "user" },
+      ];
+      const folders = indexFolderSources.map(({ path }) => new TFolder(path));
+      const vault = {
+        ...app.vault,
+        getAbstractFileByPath: (path: string) => app.vault.getAbstractFileByPath(path) ?? folders.find((folder) => folder.path === path) ?? null,
+      };
+      const managerPlugin = { ...plugin, app: { ...app, vault }, data: { ...data, indexFolderSources } };
+      openedModal = new IndexManagerModal(managerPlugin as unknown as EntVaultCommandCenterPlugin, kind === "index-manager-sources" ? "sources" : undefined);
     } else if (kind === "sync") {
       openedModal = new SyncRecoveryCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
     } else if (kind === "whats-new") {

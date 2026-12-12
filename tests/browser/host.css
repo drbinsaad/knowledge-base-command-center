@@ -44,8 +44,12 @@ svg { vertical-align: middle; flex-shrink: 0; }
 .modal-close-button { position: absolute; top: 8px; right: 8px; padding: 4px; border: 0; width: 32px; height: 32px; background: transparent; }
 .modal-title { flex: 0 0 auto; }
 .modal-content { flex: 1 1 auto; min-height: 0; overflow: auto; }
-/* On a phone the single-note window extends behind the status bar. */
 @media (max-width: 760px) {
+  .is-mobile.kbcc-browser-iphone .ent-cc-index-manager-modal {
+    --safe-area-inset-top: 47px;
+    --safe-area-inset-bottom: 34px;
+  }
+  /* On a phone the single-note window extends behind the status bar. */
   .is-mobile .modal.is-single-note {
     --safe-area-inset-top: 47px;
     width: 100%;
