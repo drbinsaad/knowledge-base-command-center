@@ -3845,7 +3845,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         liveEntry.semanticHash = rollbackEntryBeforeAttempt.semanticHash;
         liveEntry.semanticLineage = [...rollbackEntryBeforeAttempt.semanticLineage];
         if (this.store.activeBaseId === baseId) this.useActiveData(restoredData);
-        const compensationNeeded = this.advanceRejectedSemanticAttempts();
+        // A save that never reached data.json, or whose read-back failed, is
+        // never compensated: the file on disk may be one KBCC did not read.
+        const compensationNeeded = !primaryStoreWriteWasNotAttempted(error)
+          && this.advanceRejectedSemanticAttempts();
         if (!this.externalReloadBusy) {
           if (compensationNeeded) {
             try {
@@ -10365,7 +10368,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         // captured before the adapter save could replace it. Avoid writing a
         // second stale rollback snapshot; the reload below will merge the
         // restored in-memory store and persist the authoritative result.
-        if (!storeSaveAttempted) {
+        if (!storeSaveAttempted || primaryStoreWriteWasNotAttempted(error)) {
           // A required-Undo localStorage preflight failed before saveData was
           // entered. The restored semantic store is already authoritative, so
           // publishing a causal compensation would invent a write attempt and

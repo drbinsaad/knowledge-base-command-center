@@ -319,3 +319,40 @@ test("A4: moving a canonical note to a new place with full storage is refused be
   }), /storage is full/i);
   assert.deepEqual(renames, [], "no rename was sent");
 });
+
+// Round 4: the other two save paths must behave like the rename path.
+const SYNC_NEWER = '{"version":9999,"vaultId":"vault-t37","bases":[]}';
+const TORN = '{"version":14,"vaultId":"v';
+async function viaSavePluginData(plugin: EntVaultCommandCenterPlugin): Promise<void> {
+  plugin.data.settings.workspaceName = "Direct edit";
+  await (plugin as unknown as { savePluginData(): Promise<void> }).savePluginData();
+}
+async function viaMutate(plugin: EntVaultCommandCenterPlugin): Promise<void> {
+  await plugin.mutate("Mutate edit", () => { plugin.data.settings.workspaceName = "Mutate edit"; });
+}
+for (const [path, run] of [["savePluginData()", viaSavePluginData], ["mutate()", viaMutate]] as const) {
+  test(`A2 via ${path}: a cut-short file after the write is never written over, and the plugin is not read-only`, async () => {
+    const h = harness({ [PRIMARY]: storeText("Original name") }, { tearAfterWrite: TORN });
+    await h.plugin.loadPluginData(false);
+    await assert.rejects(run(h.plugin), /could not be confirmed as saved/i);
+    assert.equal(h.primaryWrites.length, 1, "no compensating write over the unreadable file");
+    assert.equal(h.files.get(PRIMARY), TORN);
+    assert.equal(h.plugin.isDataReadOnly(), false);
+    // mutate() only rolls settings back when its caller opts in, so on-screen undo is checked for direct saves only.
+    if (path === "savePluginData()") assert.equal(h.plugin.data.settings.workspaceName, "Original name", "undone on screen");
+  });
+  test(`A2 via ${path}: newer data from Sync that lands after the write is never written over`, async () => {
+    const h = harness({ [PRIMARY]: storeText("Original name") }, { syncReplacesAfterWrite: SYNC_NEWER });
+    await h.plugin.loadPluginData(false);
+    await assert.rejects(run(h.plugin));
+    assert.equal(h.primaryWrites.length, 1, "no second write");
+    assert.equal(h.files.get(PRIMARY), SYNC_NEWER, "the newer file is untouched");
+  });
+  test(`A2 via ${path}: a write the host swallowed is undone with the plain message, not read-only`, async () => {
+    const h = harness({ [PRIMARY]: storeText("Original name") }, { dropPrimaryWrites: true });
+    await h.plugin.loadPluginData(false);
+    await assert.rejects(run(h.plugin), /could not be confirmed as saved/i);
+    assert.equal(h.plugin.isDataReadOnly(), false);
+    if (path === "savePluginData()") assert.equal(h.plugin.data.settings.workspaceName, "Original name");
+  });
+}
