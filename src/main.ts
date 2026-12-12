@@ -2108,6 +2108,22 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     return this.pendingVaultRenames;
   }
 
+  /**
+   * KBCC's own note moves cannot be undone by KBCC once Obsidian has renamed
+   * the file, and the repair journal is written only after that. Before such a
+   * move, check that device storage can hold a few more kilobytes; refuse the
+   * move if it cannot. The probe key is removed again.
+   */
+  private assertRenameJournalRoom(): void {
+    if (typeof this.app.saveLocalStorage !== "function") return;
+    const key = `${VAULT_RENAME_JOURNAL_KEY}.room-check`;
+    try {
+      this.saveLocalStorageConfirmed(key, "x".repeat(8192));
+    } finally {
+      this.app.saveLocalStorage(key, null);
+    }
+  }
+
   private writeVaultRenameJournal(renames: readonly PendingVaultRename[]): void {
     if (this.deviceLocalPersistenceSuppressed) {
       throw new Error("Device-local persistence is suppressed for this session.");
@@ -4215,23 +4231,29 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     return committed && text === canonicalJsonString(committed) ? "unchanged" : "differs";
   }
 
-  /** Throws unless data.json now holds `snapshot`. Never writes. */
+  /**
+   * Throws unless data.json now holds `snapshot`. Never writes. A failed
+   * confirmation never triggers a compensating write: the file on disk is
+   * either still the last committed one, unreadable, or one KBCC has not
+   * parsed (Sync, possibly newer data), and none of those may be replaced.
+   */
   private async confirmPrimaryWrite(snapshot: PluginStore, startReload: boolean): Promise<void> {
     const committed = this.committedStoreSnapshot;
     const state = await this.readBackPrimary(snapshot, committed);
     if (state === "ok") return;
-    const message = new Error("Your last change could not be confirmed as saved, so it was undone on screen. Check that the device has free space and that Sync has finished, then try again.");
-    // Only the last committed file on disk proves our write never landed:
-    // nothing may have reached Sync, so no compensating write is needed.
-    if (state === "unchanged") throw markPrimaryStoreWriteNotAttempted(message);
-    this.recordRejectedSemanticAttempts(snapshot);
-    if (state === "differs") {
-      // Another file arrived. The host may not tell us (it just stamped its own
-      // write time), so start the Sync reload ourselves, never awaited here.
-      if (startReload && committed) void this.onExternalSettingsChange();
-      throw new ExternalSettingsSupersededError(message.message);
+    const text = "Your last change could not be confirmed as saved, so it was undone on screen. Check that the device has free space and that Sync has finished, then try again.";
+    if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
+    // Another file arrived. The host may not tell us (it just stamped its own
+    // write time), so start the Sync reload ourselves, never awaited here.
+    // Without a baseline to merge against, or inside a reload, nothing can
+    // safely continue: the plain error makes the callers go read-only.
+    if (!startReload || !committed) {
+      const stopped = `${text} A different data.json arrived while saving, so knowledge bases stay read-only until Obsidian is restarted.`;
+      this.markPersistenceUncertain(stopped);
+      throw new Error(stopped);
     }
-    throw message;
+    void this.onExternalSettingsChange();
+    throw markPrimaryStoreWriteNotAttempted(new ExternalSettingsSupersededError(text));
   }
 
   private async saveExplicitStoreSnapshot(
@@ -11420,6 +11442,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     const originalPath = source.path;
     const createdFolders: TFolder[] = [];
     let rollbackExpectedContent = originalContent;
+    this.assertRenameJournalRoom();
     try {
       await this.ensureFolder(destination.substring(0, destination.lastIndexOf("/")), createdFolders);
       this.assertNoteOperationFile(source, originalPath, "The proposal note");
@@ -11539,6 +11562,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     let rollbackExpectedContent = originalContent;
     try {
       if (destination !== originalPath) {
+        this.assertRenameJournalRoom();
         await this.ensureFolder(destination.substring(0, destination.lastIndexOf("/")), createdFolders);
         this.assertNoteOperationFile(source, originalPath, "The canonical note");
         await this.app.fileManager.renameFile(source, destination);

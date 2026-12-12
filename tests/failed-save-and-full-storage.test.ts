@@ -11,6 +11,7 @@ import { Notice, TFile } from "./support/obsidian-stub.ts";
 
 const DIR = ".obsidian/plugins/knowledge-base-command-center";
 const PRIMARY = `${DIR}/data.json`;
+const BACKUP = `${DIR}/data.json.bak`;
 
 interface Options {
   /** data.json writes fail silently (the host swallows the error). */
@@ -111,6 +112,7 @@ test("A2: a data.json write the host swallowed is undone on screen, said so, and
   assert.equal(h.plugin.data.settings.workspaceName, "Original name", "the change is undone on screen");
   assert.equal(h.plugin.isDataReadOnly(), false, "not read-only");
   assert.equal(h.files.get(PRIMARY), before, "data.json is as it was");
+  assert.equal(JSON.parse(h.files.get(BACKUP) ?? "null").bases[0].data.settings.workspaceName, "Original name", ".bak is still the committed store");
   const committed = (h.plugin as unknown as { committedStoreSnapshot: PluginStore | null }).committedStoreSnapshot;
   assert.equal(committed?.bases[0]?.data.settings.workspaceName, "Original name", "the committed state did not advance");
 });
@@ -129,17 +131,21 @@ test("A2: a synced file that lands right after the write is never written over",
   const h = harness({ [PRIMARY]: storeText("Original name") }, { syncReplacesAfterWrite: synced });
   await h.plugin.loadPluginData(false);
   await assert.rejects(rename(h.plugin, "Local edit"), /could not be confirmed as saved/i);
+  await (h.plugin as unknown as { externalReloadPromise: Promise<void> | null }).externalReloadPromise;
   assert.equal(h.plugin.data.settings.workspaceName, "Original name", "undone on screen");
   assert.equal(h.files.get(PRIMARY), synced, "the synced file is untouched");
   assert.equal(h.primaryWrites.length, 1, "no second write, so no compensation over the Sync file");
-  assert.equal(h.plugin.isDataReadOnly(), false);
 });
 
-test("A2: a cut-short data.json after the write is a normal rejection and the change is undone", async () => {
-  const h = harness({ [PRIMARY]: storeText("Original name") }, { tearAfterWrite: '{"version":14,"vaultId":"v' });
+test("A2: a cut-short data.json after the write is undone on screen and never written over blindly", async () => {
+  const torn = '{"version":14,"vaultId":"v';
+  const h = harness({ [PRIMARY]: storeText("Original name") }, { tearAfterWrite: torn });
   await h.plugin.loadPluginData(false);
   await assert.rejects(rename(h.plugin, "Local edit"), /could not be confirmed as saved/i);
   assert.equal(h.plugin.data.settings.workspaceName, "Original name");
+  assert.equal(h.primaryWrites.length, 1, "no compensating write over a file KBCC cannot read");
+  assert.equal(h.plugin.isDataReadOnly(), false);
+  assert.equal(JSON.parse(h.files.get(BACKUP) ?? "null").bases[0].data.settings.workspaceName, "Original name", ".bak keeps the committed store for the next start");
 });
 
 test("A2: newer plugin data stays read-only and is never touched", async () => {
@@ -224,4 +230,27 @@ test("A4: bootstrap or blocked journal writes that cannot be stored warn instead
   const stored = internal.persistVaultRenameJournalObject({ version: 1, scope: { kind: "bound", vaultId: "v" }, renames: [{ oldPath: "a.md", newPath: "b.md", folderRename: false }], blocked: null });
   assert.equal(stored, false);
   assert.ok(Notice.messages.some((m) => /could not save its repair notes/.test(m)));
+});
+
+test("A2: on a device with no committed data yet, a Sync file that lands during the first save is never written over", async () => {
+  const synced = storeText("Established organization", "vault-established");
+  const h = harness({}, { syncReplacesAfterWrite: synced });
+  await h.plugin.loadPluginData(false);
+  assert.equal((h.plugin as unknown as { committedStoreSnapshot: unknown }).committedStoreSnapshot, null);
+  await assert.rejects(h.plugin.mutate("First edit", () => { h.plugin.data.settings.workspaceName = "Bootstrap edit"; }));
+  assert.equal(h.files.get(PRIMARY), synced, "the established file is untouched");
+  assert.equal(h.primaryWrites.length, 1, "no compensating write");
+  assert.equal(h.plugin.isDataReadOnly(), true, "stays read-only until restart");
+});
+
+test("A4: KBCC's own note moves are refused before the move when device storage is full", async () => {
+  const full = harness({ [PRIMARY]: storeText("Original name") }, { quota: 100 });
+  await full.plugin.loadPluginData(false);
+  const check = (h: typeof full) => (h.plugin as unknown as { assertRenameJournalRoom(): void }).assertRenameJournalRoom();
+  assert.throws(() => check(full), /storage is full/i);
+  assert.equal(full.local.size, 0, "the probe key is removed");
+  const roomy = harness({ [PRIMARY]: storeText("Original name") });
+  await roomy.plugin.loadPluginData(false);
+  check(roomy);
+  assert.equal(roomy.local.size, 0, "the probe key is removed");
 });
