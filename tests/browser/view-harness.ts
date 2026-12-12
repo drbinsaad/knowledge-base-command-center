@@ -26,8 +26,11 @@ import { UPDATE_ANNOUNCEMENT_0_28_0 } from "../../src/update-announcement";
 import { applyNoteOrganizerPlan, createNoteOrganizerPlan, type NoteOrganizerDirective, type NoteOrganizerFileFact, type NoteOrganizerPrimaryState } from "../../src/note-organizer";
 import { organizerIndexPlacement, organizerIndexTrail } from "../../src/note-organizer-index";
 import { applyLibraryVisualMove, type LibraryVisualMoveRequest } from "../../src/library-visual-move";
+import { ManageLibrariesModal } from "../../src/library-modal";
+import { LibraryNoteProfileEditorModal, ManageLibraryNoteProfilesModal } from "../../src/library-profile-modal";
 import { LibrarySettingsModal } from "../../src/library-settings-modal";
 import { normalizeLibraryDisplayProfile, type LibraryDisplayProfile } from "../../src/library-display-profile";
+import { CreateKnowledgeBaseModal, ManageKnowledgeBasesModal } from "../../src/knowledge-base-modal";
 
 function record(index: number, overrides: Partial<VaultRecord> = {}): VaultRecord {
   return {
@@ -280,7 +283,7 @@ const app = {
   loadLocalStorage: (key: string) => deviceLocalValues.get(key) ?? null,
   saveLocalStorage: (key: string, value: unknown) => { deviceLocalValues.set(key, structuredClone(value)); },
   workspace: { getActiveFile: () => null, trigger: () => undefined },
-  vault: { getAbstractFileByPath: (path: string) => files.find((file) => file.path === path) ?? null, getMarkdownFiles: () => files,
+  vault: { configDir: ".obsidian", getAbstractFileByPath: (path: string) => files.find((file) => file.path === path) ?? null, getMarkdownFiles: () => files,
     getResourcePath: () => syntheticCoverResource() },
   metadataCache: {
     getFirstLinkpathDest: (path: string) => path === coverFile.path ? coverFile
@@ -341,6 +344,7 @@ const plugin = {
     const library = plugin.getLibrary(id);
     if (library) new LibrarySettingsModal(plugin as unknown as EntVaultCommandCenterPlugin, library).open();
   },
+  getLibraryNoteProfile: (id: string) => data.settings.libraryNoteProfiles[id] ?? null,
   getEffectiveLibraryNoteProfile: () => ({ folder: "Reading", mode: "empty", templatePath: "" }),
   getKnowledgeBases: () => sources.map(({ source }) => ({ id: source.baseId, name: source.baseName, data: source.data, archivedAt: null })),
   getLegacyIndexReviewPlans: () => [],
@@ -809,8 +813,10 @@ const harness = {
   releaseSettingsSave() { releaseSettingsSave?.(); releaseSettingsSave = null; },
   settingsSnapshot() { return settingsActions; },
   async close() { settingsTab?.hide(); settingsContainer?.remove(); organizer?.dismissImmediately(); openedModal?.close(); await view.onClose(); },
-  openModal(kind: "note" | "setup" | "export" | "portfolio" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources") {
+  openModal(kind: "note" | "setup" | "export" | "portfolio" | "sync" | "organizer" | "quick-organizer" | "whats-new" | "index-manager" | "index-manager-sources"
+    | "manage-libraries" | "library-settings" | "library-profile-editor" | "manage-library-profiles" | "create-base" | "manage-bases") {
     openedModal?.close();
+    const modalPlugin = plugin as unknown as EntVaultCommandCenterPlugin;
     if (kind === "note") {
       openedModal = new KnowledgeNoteModal(app as never, {
         itemSingular: "note", templates: [],
@@ -822,9 +828,31 @@ const harness = {
     } else if (kind === "setup") {
       openedModal = new WorkspaceSetupModal(app as never, data.settings, () => undefined);
     } else if (kind === "export") {
-      openedModal = new ExportImportCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
+      openedModal = new ExportImportCenterModal(modalPlugin);
     } else if (kind === "portfolio") {
-      openedModal = new PortfolioTransferModal(plugin as unknown as EntVaultCommandCenterPlugin);
+      openedModal = new PortfolioTransferModal(modalPlugin);
+    } else if (kind === "manage-libraries") {
+      openedModal = new ManageLibrariesModal(modalPlugin);
+    } else if (kind === "library-settings" || kind === "library-profile-editor") {
+      const library = plugin.getLibrary("reading");
+      if (!library) throw new TestHarnessError("Synthetic Reading library unavailable");
+      openedModal = kind === "library-settings"
+        ? new LibrarySettingsModal(modalPlugin, library)
+        : new LibraryNoteProfileEditorModal(modalPlugin, library);
+    } else if (kind === "manage-library-profiles") {
+      openedModal = new ManageLibraryNoteProfilesModal(modalPlugin);
+    } else if (kind === "create-base") {
+      openedModal = new CreateKnowledgeBaseModal(modalPlugin);
+    } else if (kind === "manage-bases") {
+      const archived = createKnowledgeBaseEntry(migrateData(null), "archived-base", 2);
+      archived.data.settings.workspaceName = "Archived workspace";
+      archived.archivedAt = 3;
+      const managerPlugin = {
+        ...plugin,
+        getKnowledgeBases: (includeArchived = false) => includeArchived
+          ? [...plugin.getKnowledgeBases(), archived] : plugin.getKnowledgeBases(),
+      };
+      openedModal = new ManageKnowledgeBasesModal(managerPlugin as unknown as EntVaultCommandCenterPlugin);
     } else if (kind === "index-manager" || kind === "index-manager-sources") {
       const indexFolderSources: typeof data.indexFolderSources = [
         { id: "inherited", path: "Research", origin: "legacy-primary-folder" },
@@ -838,7 +866,7 @@ const harness = {
       const managerPlugin = { ...plugin, app: { ...app, vault }, data: { ...data, indexFolderSources } };
       openedModal = new IndexManagerModal(managerPlugin as unknown as EntVaultCommandCenterPlugin, kind === "index-manager-sources" ? "sources" : undefined);
     } else if (kind === "sync") {
-      openedModal = new SyncRecoveryCenterModal(plugin as unknown as EntVaultCommandCenterPlugin);
+      openedModal = new SyncRecoveryCenterModal(modalPlugin);
     } else if (kind === "whats-new") {
       openedModal = new UpdateAnnouncementModal(app as never, UPDATE_ANNOUNCEMENT_0_28_0);
     } else if (kind === "quick-organizer") {
