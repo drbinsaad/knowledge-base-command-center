@@ -318,13 +318,13 @@ export class ExportImportCenterModal extends Modal {
 
   private render(): void {
     if (!this.guardOpenedBase()) return;
-    const scrollTop = this.contentEl.scrollTop;
+    const scrollTop = this.renderParent().scrollTop;
     this.panelEl = null;
     this.contentEl.empty();
     this.titleEl.setText("Export / import center");
     this.renderModePicker();
     this.renderModePanel();
-    this.contentEl.scrollTop = scrollTop;
+    this.renderParent().scrollTop = scrollTop;
     this.updateBusyPresentation();
     this.restorePendingFocus();
   }
@@ -513,7 +513,7 @@ export class ExportImportCenterModal extends Modal {
       this.renderEmptySummary("Choose at least one section to export.");
     }
 
-    new Setting(parent)
+    new Setting(this.contentEl)
       .addButton((button) => {
         button.buttonEl.dataset.portabilityFocus = "export-cancel";
         button.setButtonText("Cancel").setDisabled(Boolean(this.busyAction)).onClick(() => this.close());
