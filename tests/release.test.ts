@@ -688,7 +688,7 @@ test("review and release automation is reproducible and least-privilege", async 
   assert.deepEqual(releaseWorkflow.match(/^ {4}permissions:\n(?:^ {6}[\w-]+: (?:read|write)\n)+/gm), [
     "    permissions:\n      contents: read\n",
     "    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n",
-    "    permissions:\n      contents: read\n",
+    "    permissions:\n      contents: read\n      attestations: read\n",
   ]);
   assert.match(releaseWorkflow, /fetch-depth: 0/);
   assert.match(releaseWorkflow, /verify-tag-ancestry\.mjs/);
@@ -731,7 +731,7 @@ test("the release robot ends with a read-only job that verifies the published re
   assert.ok(before.includes("\n  release:\n"), "verify-published comes after the release job");
   assert.doesNotMatch(job, /^ {2}\S/m, "verify-published must be the last job");
   assert.match(job, /^ {4}needs: release$/m);
-  assert.match(job, /^ {4}permissions:\n {6}contents: read\n(?! {6}\S)/m, "least permissions: contents read only");
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n(?: {6}attestations: read\n)?(?! {6}\S)/m, "least permissions: read only");
   assert.doesNotMatch(job, /: write|continue-on-error|if: always\(\)|actions\/(?!checkout@)/, "no write permission, no softened failure, no extra action");
   const uses = [...job.matchAll(/^[ \t]*uses:[ \t]*(.+)$/gm)].map((match) => match[1].trim());
   assert.deepEqual(uses, [checkoutPin], "only the checkout action, pinned like the existing one");
@@ -755,7 +755,7 @@ const releaseFiles = {
 };
 const notes = "### Added\n\n- Something new.";
 
-async function publishedCheck(t: TestContext, options: { drop?: string; extra?: boolean; corrupt?: string; body?: string; draft?: boolean; prerelease?: boolean; immutable?: boolean; failAttest?: string; badTagPage?: boolean } = {}) {
+async function publishedCheck(t: TestContext, options: { drop?: string; extra?: boolean; corrupt?: string; body?: string; draft?: boolean; prerelease?: boolean; immutable?: boolean; failAttest?: string; badTagPage?: boolean; redirectTagPage?: boolean; dupSums?: boolean } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "kbcc-published-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const { createHash } = await import("node:crypto");
@@ -773,6 +773,7 @@ async function publishedCheck(t: TestContext, options: { drop?: string; extra?: 
     sums.push(`${createHash("sha256").update(text).digest("hex")}  ${name}`);
     await writeFile(path.join(assetsDir, name), name === options.corrupt ? `${text}tampered` : text);
   }
+  if (options.dupSums) sums.push(sums[0].replace(/^[0-9a-f]{64}/, "0".repeat(64)));
   await writeFile(path.join(assetsDir, "SHA256SUMS.txt"), `${sums.join("\n")}\n`);
   const names = ["main.js", "manifest.json", "styles.css", "SHA256SUMS.txt"].filter((name) => name !== options.drop);
   if (options.extra) names.push("extra.txt");
@@ -806,7 +807,8 @@ console.error("unexpected gh call: " + args.join(" ")); process.exit(2);
 `);
   await chmod(gh, 0o755);
   const server = createServer((request, response) => {
-    response.statusCode = !options.badTagPage && request.url === "/drbinsaad/example/releases/tag/1.2.3" ? 200 : 404;
+    response.statusCode = !options.badTagPage && request.url === "/drbinsaad/example/releases/tag/1.2.3" ? (options.redirectTagPage ? 302 : 200) : 404;
+    if (options.redirectTagPage) response.setHeader("location", "/missing");
     response.end("page");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -815,7 +817,7 @@ console.error("unexpected gh call: " + args.join(" ")); process.exit(2);
   const run = (tag = "1.2.3") => new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve) => {
     const child = spawn(process.execPath, [path.join(root, "scripts", "verify-published-release.mjs"), tag], {
       cwd: work,
-      env: { ...process.env, GH_BIN: gh, GH_REPO: "drbinsaad/example", GITHUB_SERVER_URL: `http://127.0.0.1:${port}`, RELEASE_CHECK_ATTEMPTS: "1", RELEASE_CHECK_DELAY_MS: "0" },
+      env: { ...process.env, GITHUB_REF_NAME: "", GITHUB_REPOSITORY: "", GH_BIN: gh, GH_REPO: "drbinsaad/example", GITHUB_SERVER_URL: `http://127.0.0.1:${port}`, RELEASE_CHECK_ATTEMPTS: "1", RELEASE_CHECK_DELAY_MS: "0" },
     });
     let stdout = "";
     let stderr = "";
@@ -831,7 +833,7 @@ test("the published-release check passes when every fact matches", async (t) => 
   const result = await run();
   assert.equal(result.status, 0, result.stderr + result.stdout);
   const calls = await readFile(path.join(dir, "calls.log"), "utf8");
-  for (const name of ["main.js", "manifest.json", "styles.css", "SHA256SUMS.txt"]) assert.match(calls, new RegExp(`attestation verify \\S*${name.replace(".", "\\.")} --repo drbinsaad/example`));
+  for (const name of ["main.js", "manifest.json", "styles.css", "SHA256SUMS.txt"]) assert.match(calls, new RegExp(`attestation verify \\S*${name.replace(".", "\\.")} --repo drbinsaad/example --signer-workflow drbinsaad/example/\\.github/workflows/release\\.yml --source-ref refs/tags/1\\.2\\.3 --deny-self-hosted-runners`));
 });
 
 for (const [label, options, message] of [
@@ -844,6 +846,9 @@ for (const [label, options, message] of [
   ["a pre-release", { prerelease: true }, /pre-release/],
   ["a release that is not immutable", { immutable: false }, /immutable/],
   ["a tag address that does not open", { badTagPage: true }, /tag address/],
+  ["a tag address that only redirects", { redirectTagPage: true }, /tag address/],
+  ["notes with extra leading spaces", { body: `  ${notes}\n` }, /release notes/],
+  ["a repeated line in SHA256SUMS.txt", { dupSums: true }, /more than once/],
 ] as const) {
   test(`the published-release check fails on ${label}`, async (t) => {
     const { run } = await publishedCheck(t, options);
