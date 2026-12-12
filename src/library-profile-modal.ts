@@ -130,19 +130,20 @@ export class LibraryNoteProfileEditorModal extends Modal {
     this.modalEl.addClass("ent-cc-library-profile-modal");
     this.contentEl.addClass("ent-cc-modal", "ent-cc-library-profile-editor");
     this.titleEl.setText(`Creation defaults — ${this.library.name}`);
-    this.contentEl.createEl("p", {
+    const body = this.contentEl.createDiv({ cls: "ent-cc-modal-body" });
+    body.createEl("p", {
       cls: "ent-cc-modal-lead",
       text: "Override only what this library needs. Every field left on inherit follows the active knowledge base defaults. The create note form can still override these values for one note.",
     });
     if (this.library.sourceKind !== null && this.plugin.isClinicalMode()) {
-      this.contentEl.createDiv({
+      body.createDiv({
         cls: "ent-cc-catalog-context",
         text: "This built-in clinical Library normally detects source notes instead of creating them. Its profile is retained for portability and any future explicit creation workflow.",
         attr: { role: "note" },
       });
     }
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Override destination folder")
       .setDesc("Off uses the knowledge base default. Turn it on to choose a library-specific folder, including the vault root.")
       .addToggle((toggle) => toggle
@@ -153,7 +154,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
           if (value && !this.folder) this.folder = inheritedFolder;
           this.syncControls();
         }));
-    const folderSetting = new Setting(this.contentEl)
+    const folderSetting = new Setting(body)
       .setName("Destination folder")
       .setDesc("Vault-relative. An empty override means the vault root.")
       .addText((text) => {
@@ -179,7 +180,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
       });
     folderSetting.settingEl.addClass("ent-cc-library-profile-dependent");
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Starting content")
       .setDesc("Inherit, create an empty note, or copy a selected template.")
       .addDropdown((dropdown) => dropdown
@@ -190,7 +191,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
           this.updateSummary();
         }));
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Override template")
       .setDesc("Off follows the knowledge base template. The template is read only when this library creates a note from a template.")
       .addToggle((toggle) => toggle
@@ -201,7 +202,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
           if (value && !this.templatePath) this.templatePath = inheritedTemplate;
           this.syncControls();
         }));
-    const templateSetting = new Setting(this.contentEl)
+    const templateSetting = new Setting(body)
       .setName("Template")
       .setDesc("Template files stay inside the configured templates folder.")
       .addButton((button) => {
@@ -222,10 +223,10 @@ export class LibraryNoteProfileEditorModal extends Modal {
       });
     templateSetting.settingEl.addClass("ent-cc-library-profile-dependent");
 
-    const summary = this.contentEl.createDiv({ cls: "ent-cc-library-profile-summary", attr: { role: "status", "aria-live": "polite" } });
+    const summary = body.createDiv({ cls: "ent-cc-library-profile-summary", attr: { role: "status", "aria-live": "polite" } });
     summary.createDiv({ cls: "ent-cc-path-preview-label", text: "Effective creation defaults" });
     this.summaryEl = summary.createDiv({ cls: "ent-cc-library-profile-summary-value" });
-    this.errorEl = this.contentEl.createDiv({ cls: "ent-cc-form-error", attr: { role: "alert", "aria-live": "assertive" } });
+    this.errorEl = body.createDiv({ cls: "ent-cc-form-error", attr: { role: "alert", "aria-live": "assertive" } });
 
     const footer = new Setting(this.contentEl);
     footer.settingEl.addClass("ent-cc-modal-footer", "ent-cc-library-profile-footer");

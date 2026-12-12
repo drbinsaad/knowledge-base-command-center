@@ -73,15 +73,16 @@ export class CreateKnowledgeBaseModal extends Modal {
   private render(): void {
     this.contentEl.empty();
     this.titleEl.setText("New knowledge base");
-    this.contentEl.createEl("p", {
+    const body = this.contentEl.createDiv({ cls: "ent-cc-modal-body" });
+    body.createEl("p", {
       text: "Create an independent index with its own headings, subjects, collections, templates, study state, and history. Existing notes are never moved or added automatically.",
     });
-    this.contentEl.createDiv({
+    body.createDiv({
       cls: "ent-cc-base-terminology-note",
       text: "In this plugin, a knowledge base is an independent index profile—not an Obsidian .base file or a saved Workspace layout.",
     });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Name")
       .setDesc("For example: ENT, research, general medicine, or board review.")
       .addText((text) => {
@@ -103,11 +104,11 @@ export class CreateKnowledgeBaseModal extends Modal {
             this.updateNameFeedback();
           });
       });
-    const feedback = this.contentEl.createDiv({ cls: "ent-cc-base-name-feedback", attr: { "aria-live": "polite" } });
+    const feedback = body.createDiv({ cls: "ent-cc-base-name-feedback", attr: { "aria-live": "polite" } });
     this.nameErrorEl = feedback.createSpan({ cls: "ent-cc-base-name-error" });
     this.nameCountEl = feedback.createSpan({ cls: "ent-cc-base-name-count" });
 
-    new Setting(this.contentEl)
+    new Setting(body)
       .setName("Preset")
       .setDesc(this.mode === "ent-clinical"
         ? "Uses the protected ENT proposal and clinical review workflow."
@@ -121,7 +122,7 @@ export class CreateKnowledgeBaseModal extends Modal {
         }));
 
     if (this.mode === "generic") {
-      new Setting(this.contentEl)
+      new Setting(body)
         .setName("Default new-note folder")
         .setDesc(NEW_BASE_FOLDER_DESCRIPTION)
         .addText((text) => {
@@ -136,17 +137,17 @@ export class CreateKnowledgeBaseModal extends Modal {
           });
         });
       // Folder and derived-Inbox errors belong beside the folder, not under Name.
-      this.folderErrorEl = this.contentEl.createDiv({
+      this.folderErrorEl = body.createDiv({
         cls: "ent-cc-base-name-error",
         attr: { role: "alert", "data-field": "folder" },
       });
-      this.scopeWarningEl = this.contentEl.createDiv({
+      this.scopeWarningEl = body.createDiv({
         cls: "ent-cc-base-scope-warning is-hidden",
         attr: { role: "status" },
       });
       this.renderScopeWarning();
     } else {
-      this.contentEl.createDiv({
+      body.createDiv({
         cls: "ent-cc-base-scope-summary",
         text: "ENT preset scope: 03 Clinical Topics, with proposals under 01 Inbox.",
       });
@@ -359,15 +360,16 @@ export class ManageKnowledgeBasesModal extends Modal {
     this.ownsRendered = this.createRenderedDataGuard();
     this.contentEl.empty();
     this.titleEl.setText("Manage knowledge bases");
-    this.contentEl.createEl("p", {
+    const body = this.contentEl.createDiv({ cls: "ent-cc-modal-body" });
+    body.createEl("p", {
       text: "Each knowledge base has independent plugin organization. The same Markdown note may belong to more than one base, and archiving a base never deletes a note.",
     });
-    this.contentEl.createDiv({
+    body.createDiv({
       cls: "ent-cc-base-terminology-note",
       text: "These are plugin index profiles—not Obsidian .base files or saved Workspace layouts.",
     });
 
-    const toolbar = this.contentEl.createDiv({ cls: "ent-cc-base-manager-toolbar" });
+    const toolbar = body.createDiv({ cls: "ent-cc-base-manager-toolbar" });
     const create = toolbar.createEl("button", { cls: "ent-cc-button ent-cc-add-button", type: "button" });
     setIcon(create.createSpan(), "plus");
     create.createSpan({ text: "New knowledge base" });
@@ -378,12 +380,12 @@ export class ManageKnowledgeBasesModal extends Modal {
 
     const available = this.plugin.getKnowledgeBases();
     const archived = this.plugin.getKnowledgeBases(true).filter((entry) => entry.archivedAt !== null);
-    const list = this.contentEl.createDiv({ cls: "ent-cc-base-manager-list" });
+    const list = body.createDiv({ cls: "ent-cc-base-manager-list" });
     for (const entry of available) this.renderEntry(list, entry, false, available.length);
 
     if (archived.length > 0) {
-      this.contentEl.createEl("h3", { text: "Archived" });
-      const archivedList = this.contentEl.createDiv({ cls: "ent-cc-base-manager-list" });
+      body.createEl("h3", { text: "Archived" });
+      const archivedList = body.createDiv({ cls: "ent-cc-base-manager-list" });
       for (const entry of archived) this.renderEntry(archivedList, entry, true, available.length);
     }
 
