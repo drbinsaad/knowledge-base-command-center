@@ -96,3 +96,15 @@ A pull request should include:
 - physical-device evidence or an explicit not-applicable/unverified statement.
 
 Keep release version changes separate unless the maintainer requested a release. Only maintainers tag and publish releases.
+
+## Release recovery
+
+When you push a release tag, it must point to the newest commit on `main`. Do not merge into `main` between pushing the tag and publishing the release.
+
+If “Verify the tag is still the newest main commit” fails because `main` moved, that version number is spent. Do not move the tag. Publish the next patch version.
+
+If the run fails before publication for another reason, such as a network or GitHub API error, the tag has not moved. Delete any leftover draft release for that tag, then re-run the workflow.
+
+If you push a tag by mistake before publication, never move it. The repository owner can turn off the tag rule in GitHub to delete that one unpublished tag, then immediately turn the rule back on. Skip that version number.
+
+Leave published releases unchanged. Never move, delete, or re-push a published version tag. To fix a bad release, publish the next patch version.

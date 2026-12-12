@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile, readdir, stat } from "node:fs/promises";
-import test from "node:test";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import os from "node:os";
+import test, { type TestContext } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { localPathPattern } from "../scripts/local-path-pattern.mjs";
@@ -339,6 +341,115 @@ test("the shared local-path pattern catches runner, temp, home and file URL path
   assert.doesNotMatch(packager, /\\\/Users\\\//, "package-release.mjs must use the shared pattern, not its own copy");
 });
 
+async function releaseRepo(t: TestContext) {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "kbcc-release-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  // Keep the fixture independent of the caller's Git settings and GitHub event.
+  const env = {
+    PATH: process.env.PATH,
+    GIT_CONFIG_GLOBAL: os.devNull,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "Release Test",
+    GIT_AUTHOR_EMAIL: "release@example.invalid",
+    GIT_COMMITTER_NAME: "Release Test",
+    GIT_COMMITTER_EMAIL: "release@example.invalid",
+  };
+  function git(...args: string[]) {
+    return execFileSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd, env, encoding: "utf8" }).trim();
+  }
+  function verify(...args: string[]) {
+    const script = path.join(root, "scripts", "verify-tag-ancestry.mjs");
+    const result = spawnSync(process.execPath, [script, ...args], { cwd, env, encoding: "utf8" });
+    assert.ifError(result.error);
+    assert.notEqual(result.status, null, result.signal ?? "Missing exit status");
+    return result;
+  }
+  git("init", "-b", "main");
+  for (const message of ["A", "B", "C"]) git("commit", "--allow-empty", "-m", message);
+  const main = git("rev-parse", "HEAD");
+  git("update-ref", "refs/remotes/origin/main", main);
+  return { git, verify, main };
+}
+
+test("a lightweight release tag on the newest main commit passes", async (t) => {
+  const { git, verify, main } = await releaseRepo(t);
+  git("tag", "1.0.0");
+  const result = verify("1.0.0", "origin/main");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes(`Verified 1.0.0 commit ${main} `));
+});
+
+test("release verification defaults to the remote-tracking ref for main", async (t) => {
+  const { git, verify, main } = await releaseRepo(t);
+  git("tag", "2.0.0");
+  const result = verify("2.0.0");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes(`Verified 2.0.0 commit ${main} equals refs/remotes/origin/main.`));
+});
+
+test("a tag named origin/main cannot hide the real main commit", async (t) => {
+  const { git, verify } = await releaseRepo(t);
+  git("checkout", "-q", "-b", "side", "HEAD^");
+  git("commit", "--allow-empty", "-m", "D");
+  git("tag", "origin/main");
+  git("tag", "2.0.0");
+  const result = verify("2.0.0");
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.ok(result.stderr.includes("not reachable from refs/remotes/origin/main"));
+});
+
+test("a branch with the release name cannot stand in for a missing tag", async (t) => {
+  const { git, verify } = await releaseRepo(t);
+  git("branch", "2.0.0");
+  const result = verify("2.0.0");
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.ok(result.stderr.includes("Unable to resolve refs/tags/2.0.0"));
+});
+
+test("a release tag on an older main commit fails and names both commits", async (t) => {
+  const { git, verify, main } = await releaseRepo(t);
+  const older = git("rev-parse", "HEAD^");
+  git("tag", "1.0.0", older);
+  const result = verify("1.0.0", "origin/main");
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.ok(result.stderr.includes(older));
+  assert.ok(result.stderr.includes(`is an older commit of origin/main; a release tag must point at the newest origin/main commit ${main}`));
+});
+
+test("a release tag on a side branch fails as unreachable from main", async (t) => {
+  const { git, verify } = await releaseRepo(t);
+  git("checkout", "-q", "-b", "side", "HEAD^");
+  git("commit", "--allow-empty", "-m", "D");
+  git("tag", "1.0.0");
+  const result = verify("1.0.0", "origin/main");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /not reachable from origin\/main/);
+});
+
+test("an annotated release tag on main resolves to the commit", async (t) => {
+  const { git, verify, main } = await releaseRepo(t);
+  git("tag", "-a", "1.0.0", "-m", "Release");
+  const result = verify("1.0.0", "origin/main");
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes(`Verified 1.0.0 commit ${main} `));
+});
+
+test("a release tag cannot be verified without origin/main", async (t) => {
+  const { git, verify } = await releaseRepo(t);
+  git("tag", "1.0.0");
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  const result = verify("1.0.0", "origin/main");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /origin\/main/);
+});
+
+test("release verification requires a tag argument or GITHUB_REF_NAME", async (t) => {
+  const { verify } = await releaseRepo(t);
+  const result = verify();
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /A release tag is required/);
+});
+
 test("the release job verifies SHA256SUMS.txt after download and before attesting", async () => {
   const workflow = await readFile(path.join(root, ".github", "workflows", "release.yml"), "utf8");
   const releaseJob = workflow.slice(workflow.indexOf("\n  release:\n"));
@@ -351,6 +462,44 @@ test("the release job verifies SHA256SUMS.txt after download and before attestin
   assert.ok(download < verify, "verification must come after the download");
   assert.ok(verify < attest, "verification must come before attestation");
   assert.doesNotMatch(releaseJob.slice(verify, verify + 40), /--ignore-missing/, "verification must fail on a missing file");
+});
+
+test("the workflow checks main before installing and again before publishing a draft", async () => {
+  const workflow = await readFile(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+  const [buildJob, releaseJob] = workflow.split("\n  release:\n");
+  assert.ok(releaseJob, "the release job must exist");
+  const fetch = buildJob.indexOf("refs/heads/main:refs/remotes/origin/main");
+  const verify = buildJob.indexOf("node scripts/verify-tag-ancestry.mjs");
+  const install = buildJob.indexOf("npm ci");
+  assert.ok(fetch >= 0 && fetch < verify && verify < install, "fetch main, verify the tag, then install dependencies");
+
+  const steps = releaseJob.split(/\n {2}\S/, 1)[0].split("\n      - name: ");
+  const checksum = steps.findIndex((step) => step.includes("sha256sum -c SHA256SUMS.txt"));
+  const attest = steps.findIndex((step) => step.includes("actions/attest-build-provenance@"));
+  const recheck = steps.findIndex((step) => step.startsWith("Verify the tag is still the newest main commit\n"));
+  const publish = steps.findIndex((step) => step.startsWith("Publish release\n"));
+  assert.ok(checksum >= 0 && checksum < attest && attest < recheck && recheck < publish,
+    "verify checksums, attest, recheck main, then publish");
+  assert.ok(steps[recheck].includes('gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha'));
+  assert.match(steps[recheck], /if \[\[ "\$main_sha" != "\$GITHUB_SHA" \]\]; then\s+echo "::error::.*"\s+exit 1\s+fi/);
+
+  const publishStep = steps[publish];
+  const create = publishStep.indexOf('gh release create "$GITHUB_REF_NAME"');
+  const edit = publishStep.indexOf('gh release edit "$GITHUB_REF_NAME" --draft=false');
+  assert.ok(create >= 0 && create < edit, "create a draft before publishing it");
+  const beforeCreate = publishStep.slice(0, create);
+  const lookup = `gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == true and .tag_name == env.GITHUB_REF_NAME) | .id'`;
+  const guard = `if ! draft_ids=$(${lookup}); then`;
+  assert.ok(beforeCreate.includes(guard), "check for leftover drafts for this tag before creating a release");
+  const afterLookup = beforeCreate.split(guard)[1];
+  assert.match(afterLookup, /^\s+echo "::error::.*"\s+exit 1\s+fi/);
+  assert.match(afterLookup, /if \[\[ -n "\$draft_ids" \]\]; then\s+echo "::error::Delete the leftover draft.*"\s+exit 1\s+fi/);
+  const draft = publishStep.slice(create, edit);
+  assert.ok(draft.includes("main.js manifest.json styles.css SHA256SUMS.txt"));
+  assert.match(draft, /\s--draft\s/);
+  assert.match(draft, /\s--verify-tag\s/);
+  assert.match(draft, /--notes-file release-notes\.md/);
+  assert.doesNotMatch(publishStep, /--prerelease/);
 });
 
 test("mobile flows keep primary actions visible and empty states actionable", async () => {
