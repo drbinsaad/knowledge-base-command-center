@@ -3895,6 +3895,12 @@
   }
 }
 
+/* Leave the footer its own row and at least one touch target for the scroller. */
+.ent-cc-modal:has(> .ent-cc-modal-body) {
+  display: grid;
+  grid-template-rows: minmax(44px, 1fr) auto;
+}
+
 /* Per-Library note-creation profiles -------------------------------------- */
 .ent-cc-library-profile-modal {
   --ent-cc-profile-border: var(--background-modifier-border, #31343a);
@@ -3939,7 +3945,7 @@
   background: var(--background-secondary);
 }
 
-.ent-cc-library-profile-row.is-archived {
+.ent-cc-library-profile-row.is-archived .ent-cc-picker-meta {
   opacity: 0.82;
 }
 
@@ -3972,9 +3978,6 @@
 }
 
 .ent-cc-library-profile-footer {
-  position: sticky;
-  z-index: 2;
-  bottom: 0;
   margin-top: 12px;
   padding-top: 10px;
   padding-bottom: max(4px, env(safe-area-inset-bottom));
@@ -3996,7 +3999,6 @@
 
   .ent-cc-library-profile-modal .ent-cc-modal {
     max-height: calc(var(--ent-cc-modal-visual-height, 100dvh) - 72px);
-    scroll-padding-block-end: calc(156px + env(safe-area-inset-bottom));
   }
 
   .ent-cc-library-profile-modal .setting-item {
@@ -4087,7 +4089,7 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.ent-cc-knowledge-base-modal .ent-cc-modal > p {
+.ent-cc-knowledge-base-modal :is(.ent-cc-modal, .ent-cc-modal-body) > p {
   margin: 0 0 16px;
   color: var(--text-muted);
   line-height: 1.5;
@@ -4133,10 +4135,13 @@
   max-width: 100%;
 }
 
-.ent-cc-knowledge-base-modal .ent-cc-modal > .setting-item:last-child {
+.ent-cc-destructive-base-modal .ent-cc-modal > .setting-item:last-child {
   position: sticky;
   z-index: 2;
   bottom: 0;
+}
+
+.ent-cc-knowledge-base-modal .ent-cc-modal > .setting-item:last-child {
   margin-top: 16px;
   padding-bottom: max(12px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--ent-cc-border);
@@ -4294,7 +4299,7 @@
   opacity: 0.4;
 }
 
-.ent-cc-knowledge-base-manager > h3 {
+.ent-cc-knowledge-base-manager .ent-cc-modal-body > h3 {
   margin: 20px 0 9px;
   color: var(--text-muted);
   font-size: 12px;
@@ -4414,6 +4419,7 @@
     white-space: normal;
   }
 
+  .ent-cc-library-manager-actions > :last-child:nth-child(odd),
   .ent-cc-base-manager-actions > :last-child:nth-child(odd),
   .ent-cc-knowledge-base-manager > .setting-item:last-child .setting-item-control > button:only-child {
     grid-column: 1 / -1;
@@ -7231,6 +7237,7 @@
   min-height: 44px;
 }
 
+.ent-cc-modal-body,
 .ent-cc-library-settings-scroll {
   flex: 1 1 auto;
   min-width: 0;
