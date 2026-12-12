@@ -7,7 +7,7 @@ import {
   type FollowUpCategoryDefinition,
 } from "./follow-up";
 import { errorMessage } from "./model";
-import { calculateModalViewportLayout, ConfirmModal } from "./modals";
+import { calculateModalViewportLayout, ConfirmModal, setModalCloseBusy } from "./modals";
 
 interface QuickAppendFormValue {
   categoryId: string;
@@ -179,6 +179,7 @@ export class QuickAppendModal extends FollowUpResponsiveModal {
 
   private setBusy(busy: boolean): void {
     this.busy = busy;
+    setModalCloseBusy(this.modalEl, busy);
     if (busy) {
       this.modalEl.setAttribute("aria-busy", "true");
       this.contentEl.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(

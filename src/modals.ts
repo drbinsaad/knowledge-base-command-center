@@ -645,6 +645,15 @@ export function calculateModalViewportLayout(
   };
 }
 
+export function setModalCloseBusy(modal: HTMLElement, busy: boolean): void {
+  modal.toggleClass("is-busy", busy);
+  const close = modal.querySelector?.<HTMLButtonElement>(".modal-close-button");
+  if (close) {
+    close.disabled = busy;
+    close.setAttribute("aria-disabled", String(busy));
+  }
+}
+
 export class KnowledgeNoteModal extends Modal {
   private value: GenericNoteFormValue;
   private pathEl: HTMLElement | null = null;
@@ -924,6 +933,7 @@ export class KnowledgeNoteModal extends Modal {
   private setSubmitting(submitting: boolean): void {
     this.submitting = submitting;
     this.modalEl.toggleClass("is-submitting", submitting);
+    setModalCloseBusy(this.modalEl, submitting);
     if (submitting) this.modalEl.setAttribute("aria-busy", "true");
     else this.modalEl.removeAttribute("aria-busy");
     if (submitting) {

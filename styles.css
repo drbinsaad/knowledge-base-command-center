@@ -321,7 +321,7 @@
   flex-wrap: wrap;
 }
 
-.ent-cc-portability-modal.is-busy .modal-close-button {
+:is(.ent-cc-portability-modal, .ent-cc-knowledge-note-modal).is-busy .modal-close-button {
   cursor: wait;
   opacity: 0.45;
   pointer-events: none;
