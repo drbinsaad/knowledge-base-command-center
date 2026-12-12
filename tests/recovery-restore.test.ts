@@ -18,6 +18,7 @@ import {
   type PluginStore,
 } from "../src/model.ts";
 import { Notice } from "./support/obsidian-stub.ts";
+import { hostLocalStorage } from "./support/host-local-storage.ts";
 
 // A06 restore hook. Synthetic data only; no vault files are read or written.
 const VAULT = "vault-restore-synthetic";
@@ -46,8 +47,7 @@ async function fixture(extra?: (store: PluginStore) => void): Promise<Fixture> {
     workspace: { getLeavesOfType: () => [] },
     metadataCache: { getFileCache: () => null },
     fileManager: {},
-    loadLocalStorage: () => null,
-    saveLocalStorage: () => {},
+    ...hostLocalStorage(),
   };
   const plugin = new EntVaultCommandCenterPlugin(app as never, {} as never);
   let writes = 0;

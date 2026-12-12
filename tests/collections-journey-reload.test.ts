@@ -79,7 +79,11 @@ function storage(file: TFile) {
 
 async function start(app: unknown, primary: unknown, primarySaves: PluginStore[]) {
   const plugin = new EntVaultCommandCenterPlugin(app as never, MANIFEST);
-  plugin.saveData = async (value: unknown) => { primarySaves.push(structuredClone(value) as PluginStore); };
+  plugin.saveData = async (value: unknown) => {
+    primarySaves.push(structuredClone(value) as PluginStore);
+    // Like the host, the saved value really lands in data.json (T37 reads it back).
+    await (app as { vault: { adapter: { write(path: string, text: string): Promise<void> } } }).vault.adapter.write(`${(MANIFEST as { dir: string }).dir}/data.json`, JSON.stringify(value, undefined, 2));
+  };
   const journey = plugin as unknown as Journey;
   journey.loadedData = structuredClone(primary);
   await journey.loadPluginData(false);
