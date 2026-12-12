@@ -1,6 +1,7 @@
 import { Modal, Notice, TFile, setIcon } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import { errorMessage } from "./model";
+import { countLabel } from "./note-organizer-surfaces";
 import { createOpenedBaseGuard } from "./modals";
 import type { TaxonomyHealthFinding } from "./taxonomy-health";
 import { guardComposition } from "./composition-guard";
@@ -42,7 +43,7 @@ export class TaxonomyRepairPreviewModal extends Modal {
     guarantees.createEl("li", { text: "Markdown notes, note bodies, properties, folders, and attachments are not changed." });
     guarantees.createEl("li", { text: "The complete repair is saved as one transaction and can be reversed with undo." });
     const actions = this.contentEl.createDiv({ cls: "ent-cc-taxonomy-preview-actions" });
-    const cancel = actions.createEl("button", { cls: "ent-cc-button", type: "button", text: "Cancel" });
+    const cancel = actions.createEl("button", { cls: "ent-cc-button ent-cc-cancel-button", type: "button", text: "Cancel" });
     cancel.addEventListener("click", () => this.close());
     const apply = actions.createEl("button", { cls: "ent-cc-button mod-cta", type: "button", text: "Apply repair" });
     apply.addEventListener("click", () => {
@@ -171,13 +172,13 @@ export class TaxonomyHealthModal extends Modal {
     const warnings = this.findings.filter((finding) => finding.severity === "warning").length;
     const repairable = this.findings.filter((finding) => Boolean(finding.repair)).length;
     summary.empty();
-    summary.createSpan({ text: `${this.findings.length} findings` });
-    summary.createSpan({ text: `${warnings} warnings` });
-    summary.createSpan({ text: `${repairable} previewable repairs` });
+    summary.createSpan({ text: countLabel(this.findings.length, "finding") });
+    summary.createSpan({ text: countLabel(warnings, "warning") });
+    summary.createSpan({ text: countLabel(repairable, "previewable repair") });
 
     const normalizedQuery = this.query.normalize("NFKC").trim().toLowerCase();
     const filtered = normalizedQuery
-      ? this.findings.filter((finding) => `${finding.title} ${finding.detail} ${finding.scope} ${finding.kind}`.normalize("NFKC").toLowerCase().includes(normalizedQuery))
+      ? this.findings.filter((finding) => `${finding.title} ${finding.detail} ${finding.scopeLabel ?? ""} ${finding.scope} ${finding.kind}`.normalize("NFKC").toLowerCase().includes(normalizedQuery))
       : this.findings;
     const list = this.contentEl.createDiv({ cls: "ent-cc-taxonomy-list", attr: { role: "list", "aria-label": "Taxonomy health findings" } });
     for (const finding of filtered.slice(0, this.visibleLimit)) this.renderFinding(list, finding);
@@ -210,7 +211,7 @@ export class TaxonomyHealthModal extends Modal {
     setIcon(icon, finding.severity === "warning" ? "triangle-alert" : "info");
     const content = row.createDiv({ cls: "ent-cc-taxonomy-finding-content" });
     content.createEl("h3", { text: finding.title, attr: { dir: "auto" } });
-    content.createDiv({ cls: "ent-cc-taxonomy-scope", text: finding.scope, attr: { dir: "auto" } });
+    content.createDiv({ cls: "ent-cc-taxonomy-scope", text: finding.scopeLabel ?? finding.scope, attr: { dir: "auto" } });
     content.createEl("p", { text: finding.detail, attr: { dir: "auto" } });
     const actions = row.createDiv({ cls: "ent-cc-taxonomy-finding-actions" });
     if (finding.path) {

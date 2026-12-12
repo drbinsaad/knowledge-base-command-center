@@ -1,6 +1,7 @@
 import { Modal, Notice, setIcon, type App } from "obsidian";
 import type { LegacyIndexReviewCandidate, LegacyIndexReviewPlan } from "./legacy-index-review";
 import { errorMessage, normalizeSearchText } from "./model";
+import { countLabel } from "./note-organizer-surfaces";
 import { createOpenedBaseGuard, type OpenedBaseGuard } from "./modals";
 
 export interface LegacyIndexReviewHost {
@@ -343,7 +344,7 @@ export class LegacyIndexReviewModal extends Modal {
       ? ` At most ${this.plan.preserveCapacity.toLocaleString()} can be preserved directly.`
       : "";
     this.summaryEl?.setText(
-      `${preserved.toLocaleString()} ${preserved === 1 ? "note becomes" : "notes become"} a durable direct member. ${leaving.toLocaleString()} ${leaving === 1 ? "note leaves" : "notes leave"} the Index.${capacity} Markdown files remain untouched.`,
+      `${countLabel(preserved, "note")} will stay in the Index after you unlink this folder. ${leaving.toLocaleString()} ${leaving === 1 ? "note leaves" : "notes leave"} the Index.${capacity} Markdown files remain untouched.`,
     );
     this.updateDisabledState();
   }

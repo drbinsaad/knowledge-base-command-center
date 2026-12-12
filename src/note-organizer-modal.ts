@@ -1,5 +1,7 @@
 import { Modal, Notice, setIcon, type App } from "obsidian";
+import { renderPath, textDirection } from "./modals";
 import { MAX_NOTE_ORGANIZER_NOTES } from "./note-organizer";
+import { countLabel } from "./note-organizer-surfaces";
 import { hasOrganizerControlCharacters, MAX_ORGANIZER_COLLECTION_CREATIONS, type OrganizerCollectionCreation } from "./note-organizer-collections";
 
 export type NoteOrganizerSource = "command" | "file-menu" | "files-menu" | "drop";
@@ -646,7 +648,7 @@ export class NoteOrganizerModal extends Modal {
         this.snapshotInitialized = true;
       }
       this.loadError = "";
-      this.liveMessage = this.externalChangeMessage || `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+      this.liveMessage = this.externalChangeMessage || `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
     } catch (error) {
       if (!this.modalOpen || generation !== this.snapshotGeneration) return;
       this.loadError = `Could not load the organizer: ${errorText(error)}`;
@@ -1088,7 +1090,7 @@ export class NoteOrganizerModal extends Modal {
     setIcon(icon, row.node.kind === "folder" ? "folder" : "file-text");
     const text = item.createDiv({ cls: "ent-cc-note-organizer-tree-text" });
     text.createDiv({ cls: "ent-cc-note-organizer-tree-name", text: row.node.name, attr: { dir: "auto" } });
-    text.createDiv({ cls: "ent-cc-note-organizer-tree-path", text: row.node.path, attr: { dir: "auto" } });
+    renderPath(text.createDiv({ cls: "ent-cc-note-organizer-tree-path" }), row.node.path);
     item.addEventListener("keydown", (event) => this.handleTreeKey(event, item, row.node));
   }
 
@@ -1125,7 +1127,7 @@ export class NoteOrganizerModal extends Modal {
     this.selectionStatsCache = null;
     this.invalidatePrepared();
     this.actionError = "";
-    this.liveMessage = `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+    this.liveMessage = `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
     this.pendingFocusKey = focusKey;
     this.render();
   }
@@ -1245,14 +1247,19 @@ export class NoteOrganizerModal extends Modal {
       this.render();
     });
     if (this.selectedPaths.size === 0) {
-      tray.createDiv({ cls: "ent-cc-note-organizer-empty", text: "Choose notes from the vault tree." });
+      tray.createDiv({
+        cls: "ent-cc-note-organizer-empty",
+        text: this.searchIndex?.searchableNoteCount === 0
+          ? "Create a Markdown note, then reopen Organize."
+          : "Choose notes from the vault tree.",
+      });
       return;
     }
     const list = tray.createEl("ul", { cls: "ent-cc-note-organizer-selected-list" });
     const visible = [...this.selectedPaths].sort((left, right) => left.localeCompare(right)).slice(0, SELECTED_TRAY_LIMIT);
     for (const path of visible) {
       const item = list.createEl("li", { cls: "ent-cc-note-organizer-selected-item" });
-      item.createSpan({ text: path, attr: { dir: "auto" } });
+      renderPath(item.createSpan(), path);
       const remove = item.createEl("button", {
         cls: "ent-cc-note-organizer-remove",
         attr: { type: "button", "aria-label": `Remove ${path} from selected notes` },
@@ -1263,7 +1270,7 @@ export class NoteOrganizerModal extends Modal {
         this.overrides.delete(path);
         this.selectionStatsCache = null;
         this.invalidatePrepared();
-        this.liveMessage = `${this.selectedPaths.size.toLocaleString()} Markdown notes selected.`;
+        this.liveMessage = `${countLabel(this.selectedPaths.size, "Markdown note")} selected.`;
         this.pendingFocusKey = "selected-clear";
         this.render();
       });
@@ -1560,7 +1567,7 @@ export class NoteOrganizerModal extends Modal {
     if (destination.primary.mode === "index" && destination.primary.headingId !== headingId) {
       destination.primary.headingId = headingId || null;
     }
-    this.labeledSelect(
+    const headingSelect = this.labeledSelect(
       section,
       destination.primary.mode === "index" ? "Index heading" : "Heading",
       `${ownerKey}-${destination.key}-primary-heading`,
@@ -1578,6 +1585,7 @@ export class NoteOrganizerModal extends Modal {
       },
     );
     const heading = headings.find((item) => item.id === headingId);
+    if (this.singleNote && heading) headingSelect.setAttribute("dir", textDirection(heading.name));
     if ((!heading || heading.subheadings.length === 0) && !destination.primary.subheadingId && destination.primary.mode !== "index") return;
     if (destination.primary.mode === "index" && heading?.sourceDerived) return;
     if (destination.primary.mode === "index" && heading && heading.subheadings.length > 12) {

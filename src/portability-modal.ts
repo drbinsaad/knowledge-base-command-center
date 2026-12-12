@@ -1,5 +1,6 @@
 import { Modal, Notice, Platform, Setting, TFile, TFolder, normalizePath } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
+import { countLabel } from "./note-organizer-surfaces";
 import {
   assertPersonalBackupMatchesVault,
   cleanLibraryNoteProfiles,
@@ -516,6 +517,7 @@ export class ExportImportCenterModal extends Modal {
     new Setting(this.contentEl)
       .addButton((button) => {
         button.buttonEl.dataset.portabilityFocus = "export-cancel";
+        button.buttonEl.addClass("ent-cc-cancel-button");
         button.setButtonText("Cancel").setDisabled(Boolean(this.busyAction)).onClick(() => this.close());
       })
       .addButton((button) => {
@@ -772,6 +774,7 @@ export class ExportImportCenterModal extends Modal {
     new Setting(parent)
       .addButton((button) => {
         button.buttonEl.dataset.portabilityFocus = "import-cancel";
+        button.buttonEl.addClass("ent-cc-cancel-button");
         button.setButtonText("Cancel").setDisabled(Boolean(this.busyAction)).onClick(() => this.close());
       })
       .addButton((button) => {
@@ -1063,7 +1066,7 @@ export class ExportImportCenterModal extends Modal {
     const summary = summarizePortableExport(value, normalized);
     const parts: string[] = [];
     if (normalized.workspace) parts.push("workspace settings");
-    if (normalized.index) parts.push(`${summary.groups} groups`, `${summary.indexSubjects} index subjects`);
+    if (normalized.index) parts.push(countLabel(summary.groups, "group"), countLabel(summary.indexSubjects, "index subject"));
     for (const library of summary.libraries) {
       if (!normalized.libraryIds.includes(library.id)) continue;
       parts.push(`${library.subjects} ${library.name}`);
@@ -1076,9 +1079,9 @@ export class ExportImportCenterModal extends Modal {
       const dependencies = summary.subjects - explicitlyCountedSubjects;
       parts.push(`${dependencies} referenced subject ${dependencies === 1 ? "dependency" : "dependencies"}`);
     }
-    if (normalized.collections) parts.push(`${summary.collections} collections`);
+    if (normalized.collections) parts.push(countLabel(summary.collections, "collection"));
     if (normalized.study) parts.push(`${summary.pinned} pinned`, `${summary.next} in Next`);
-    if (normalized.savedViews) parts.push(`${summary.views} saved views`);
+    if (normalized.savedViews) parts.push(countLabel(summary.views, "saved view"));
     if (normalized.recovery && summary.hasRecovery) parts.push("same-vault recovery");
     const box = this.renderParent().createDiv({ cls: "ent-cc-manager-diagnostic ent-cc-portability-summary" });
     box.createEl("strong", { text: heading });

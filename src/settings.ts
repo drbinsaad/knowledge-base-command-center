@@ -6,6 +6,7 @@ import type { FollowUpCategoryDefinition } from "./follow-up";
 import { ManageLibraryNoteProfilesModal } from "./library-profile-modal";
 import type { LegacyIndexReviewPlan } from "./legacy-index-review";
 import type EntVaultCommandCenterPlugin from "./main";
+import { countLabel } from "./note-organizer-surfaces";
 import {
   asUnknownRecord,
   cloneJsonValue,
@@ -473,7 +474,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
         renderSetting(
           "Active knowledge base",
           activeBase
-            ? `${this.host.getIndexRecords().length} index entries · ${activeBase.data.collections.length} collections · ${activeBase.data.settings.workspaceMode === "ent-clinical" ? "ENT clinical" : "Generic"} preset`
+            ? `${countLabel(this.host.getIndexRecords().length, "index entry", "index entries")} · ${countLabel(activeBase.data.collections.length, "collection")} · ${activeBase.data.settings.workspaceMode === "ent-clinical" ? "ENT clinical" : "Generic"} preset`
             : "Choose the independent knowledge base shown in the command center.",
           (row) => {
             row.settingEl.addClass("ent-cc-base-setting");
@@ -748,7 +749,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
         }, ["folder", "path", "clinical scope"]),
       ] : [
         renderSetting(
-          "Linked Index folders",
+          "Linked index folders",
           this.host.data.indexFolderSources.length === 0
             ? "None. Notes enter this Index only when you explicitly add them. Linking a folder is opt-in and includes its current and future Markdown notes without moving or editing them."
             : `${this.host.data.indexFolderSources.length} folder ${this.host.data.indexFolderSources.length === 1 ? "source is" : "sources are"} linked. An inherited legacy source remains automatic until you review it; the default new-note folder itself remains storage-only.`,
@@ -1217,10 +1218,10 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: "Quick Append",
+        heading: "Quick append",
         items: [
           {
-            name: "Quick Append behavior",
+            name: "Quick append behavior",
             desc: "Adds one item beneath a strict, plugin-owned Follow-up notes block in a chosen Markdown note. Existing text, ordinary paste/drop attachments, and note location are not changed.",
             aliases: ["follow up", "questions", "sources", "thoughts", "lectures", "reading"],
           },
@@ -1242,7 +1243,7 @@ export class EntCommandCenterSettingsTab extends PluginSettingTab {
           ),
           {
             name: "Attachments in appended items",
-            desc: "Quick Append writes Markdown text only. Paste, drag, and attachment storage continue to follow Obsidian’s Files and Links setting; the plugin does not move existing attachments.",
+            desc: "Quick append writes Markdown text only. Paste, drag, and attachment storage continue to follow Obsidian’s Files and Links setting; the plugin does not move existing attachments.",
             aliases: ["attachment folder", "files", "images"],
           },
         ],

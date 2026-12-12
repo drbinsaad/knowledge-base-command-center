@@ -1,7 +1,7 @@
 import { Modal, Notice, Setting, setIcon } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import { errorMessage, sanitizeFileName, validateWritableFolderPath, type KnowledgeBaseEntry, type WorkspaceMode } from "./model";
-import { ConfirmModal, createOpenedBaseGuard, modalOwnerWindow, TextPromptModal, type OpenedBaseGuard } from "./modals";
+import { ConfirmModal, createOpenedBaseGuard, modalOwnerWindow, textDirection, TextPromptModal, type OpenedBaseGuard } from "./modals";
 
 function reportError(error: unknown): void {
   console.error("Knowledge Base Command Center base action failed", error);
@@ -277,7 +277,7 @@ class DeleteArchivedKnowledgeBaseModal extends Modal {
       .setDesc(this.entryName)
       .addText((text) => {
         text.inputEl.maxLength = 100;
-        text.inputEl.dir = "auto";
+        text.inputEl.dir = textDirection(this.entryName);
         text.inputEl.autocomplete = "off";
         text.inputEl.spellcheck = false;
         text.inputEl.setAttribute("aria-required", "true");

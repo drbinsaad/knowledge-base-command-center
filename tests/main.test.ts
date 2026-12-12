@@ -11482,7 +11482,7 @@ test("post-create Library filing rollback trashes only an unchanged operation-ow
     mode: "empty",
     templatePath: "",
     addToCollection: false,
-  }, pristine.library.id, pristine.target, pristine.policy()), /moved to Obsidian's trash/i);
+  }, pristine.library.id, pristine.target, pristine.policy()), /removed using your Obsidian deletion settings/i);
   assert.equal(pristine.entries.has("Research/Pristine failure.md"), false);
   assert.deepEqual(pristine.trashedPaths, ["Research/Pristine failure.md"]);
 
@@ -11517,7 +11517,7 @@ test("post-create Library filing rollback does not claim trash when Obsidian cou
     addToCollection: false,
   }, refused.library.id, refused.target, refused.policy()).then(() => null, (reason: unknown) => reason);
   assert.ok(error instanceof Error);
-  assert.doesNotMatch(error.message, /moved to Obsidian's trash/i);
+  assert.doesNotMatch(error.message, /removed using your Obsidian deletion settings/i);
   assert.match(error.message, /could not move it to the trash/i);
   assert.match(error.message, /Research\/Trash refused\.md/);
   assert.equal(refused.entries.has("Research/Trash refused.md"), true);

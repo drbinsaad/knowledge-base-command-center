@@ -1,4 +1,5 @@
 import { Modal, setIcon } from "obsidian";
+import { renderPath } from "./modals";
 import type {
   NoteOrganizerBaseMembership,
   NoteOrganizerMembershipSummary,
@@ -70,11 +71,7 @@ export class NoteMembershipModal extends Modal {
     const statusText = status.createDiv({ cls: "ent-cc-note-membership-summary-text" });
     statusText.createEl("strong", { text: summary.indicator.label, attr: { dir: "auto" } });
     statusText.createEl("p", { text: summary.indicator.tooltip, attr: { dir: "auto" } });
-    this.contentEl.createEl("p", {
-      cls: "ent-cc-note-membership-path",
-      text: this.path,
-      attr: { dir: "auto" },
-    });
+    renderPath(this.contentEl.createEl("p", { cls: "ent-cc-note-membership-path" }), this.path);
 
     const list = this.contentEl.createDiv({
       cls: "ent-cc-note-membership-base-list",

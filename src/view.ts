@@ -1,5 +1,6 @@
 import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
+import { countLabel } from "./note-organizer-surfaces";
 import { captureViewFocus, restoreViewFocus, readableStatus, relativeUpdatedTime, recordAvailabilitySummary } from "./view-state";
 import { DEFAULT_INSPECTOR_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
 import { cleanSearchViewFilters, type SearchViewFilters } from "./model";
@@ -97,6 +98,7 @@ import {
   KnowledgeNoteModal,
   type NoteDestinationSeed,
   RecordPickerModal,
+  renderPath,
   StringPickerModal,
   TextPromptModal,
   TopicEditorModal,
@@ -1294,8 +1296,8 @@ export class EntVaultCommandCenterView extends ItemView {
       },
       { id: "add-current", title: "Add current note", description: "Use the note that was active when Quick Entry opened; its file is not moved or rewritten.", icon: "panel-top" },
       { id: "add-existing", title: "Add existing note", description: "Choose an existing Markdown note, then its Index, Library, or Collection destination.", icon: "list-plus" },
-      { id: "append-current", title: "Quick Append to current note", description: "Add a source, question, thought, lecture, reading item, or other follow-up under its managed category.", icon: "list-end" },
-      { id: "append-existing", title: "Quick Append to another note", description: "Choose a Markdown note, then append one categorized follow-up item without moving the file.", icon: "file-input" },
+      { id: "append-current", title: "Quick append to current note", description: "Add a source, question, thought, lecture, reading item, or other follow-up under its managed category.", icon: "list-end" },
+      { id: "append-existing", title: "Quick append to another note", description: "Choose a Markdown note, then append one categorized follow-up item without moving the file.", icon: "file-input" },
       { id: "create-heading", title: "Create heading", description: "Create an Index group, Collection heading, or Library heading.", icon: "folder-plus" },
       { id: "create-subheading", title: "Create subheading", description: "Create a nested Index subject, Collection subheading, or Library subheading.", icon: "list-tree" },
       { id: "more", title: "More add actions", description: "Open the full Add or create menu for proposals, advanced workflows, and other actions.", icon: "ellipsis" },
@@ -4353,7 +4355,7 @@ export class EntVaultCommandCenterView extends ItemView {
       attr: { role: "status" },
     });
     message.createSpan({
-      text: `Showing ${this.browseRowsRendered.toLocaleString()} records across ${this.browseStructuresRendered.toLocaleString()} sections. ${hiddenParts.join(" and ")} are hidden to keep this view responsive.`,
+      text: `Showing ${countLabel(this.browseRowsRendered, "record")} across ${countLabel(this.browseStructuresRendered, "section")}. ${hiddenParts.join(" and ")} ${this.browseRowsOmitted + this.browseStructuresOmitted === 1 ? "is" : "are"} hidden to keep this view responsive.`,
     });
     const nextRecords = Math.min(MAX_RENDERED_BROWSE_RECORDS, this.browseRowsOmitted);
     const nextStructures = Math.min(MAX_RENDERED_BROWSE_STRUCTURES, this.browseStructuresOmitted);
@@ -6005,7 +6007,9 @@ export class EntVaultCommandCenterView extends ItemView {
   private inspectorField(parent: HTMLElement, label: string, value: string, className = ""): void {
     const row = parent.createDiv({ cls: `ent-cc-inspector-field ${className}`.trim() });
     row.createDiv({ cls: "ent-cc-inspector-label", text: label });
-    row.createDiv({ cls: "ent-cc-inspector-value", text: value, attr: { dir: "auto" } });
+    const field = row.createDiv({ cls: "ent-cc-inspector-value", attr: { dir: "auto" } });
+    if (className === "is-path") renderPath(field, value);
+    else field.setText(value);
   }
 
   private renderStudyActions(parent: HTMLElement, record: VaultRecord): void {

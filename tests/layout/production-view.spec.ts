@@ -1817,7 +1817,7 @@ for (const mobile of [false, true]) {
         ["Active knowledge base", ["Manage…"]],
         ["Manage libraries", ["Manage…"]],
         ["Library creation profiles", ["Configure…"]],
-        ["Linked Index folders", ["Link folder…"]],
+        ["Linked index folders", ["Link folder…"]],
         ["Legacy", reviewUnavailable ? ["Review…", "Keep linked"] : ["Review…", "Review…"]],
         ["Linked research", ["Unlink"]],
       ] as const;
@@ -1847,7 +1847,7 @@ for (const mobile of [false, true]) {
     await openView(page, { mobile, count: 8 });
     await openSettings(page, { reviewUnavailable: true });
     const unlink = settingsRow(page, "Linked research").getByRole("button", { name: "Unlink", exact: true });
-    const linkFolder = settingsRow(page, "Linked Index folders").getByRole("button", { name: "Link folder…", exact: true });
+    const linkFolder = settingsRow(page, "Linked index folders").getByRole("button", { name: "Link folder…", exact: true });
     await linkFolder.focus();
     // macOS WebKit uses Option+Tab to include every native control.
     await page.keyboard.press(testInfo.project.name === "webkit" ? "Alt+Tab" : "Tab");

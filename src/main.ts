@@ -10878,7 +10878,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         const rollback = await this.trashPristineUnfiledKnowledgeNote(createdFile, content);
         if (rollback === "trashed") {
           await this.removeCreatedEmptyFolders(createdFolders);
-          throw new Error(`The note could not be filed under the selected Library destination (${errorMessage(error)}). The unchanged Markdown file was moved to Obsidian's trash.`);
+          throw new Error(`The note could not be filed under the selected Library destination (${errorMessage(error)}). The unchanged Markdown file was removed using your Obsidian deletion settings.`);
         }
         if (rollback === "trash-refused") {
           throw new Error(`The note was created at ${createdFile.path}, but it could not be filed (${errorMessage(error)}). It was kept in the vault because Obsidian could not move it to the trash; use Add existing note to place it.`);

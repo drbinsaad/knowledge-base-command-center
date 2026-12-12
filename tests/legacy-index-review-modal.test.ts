@@ -118,7 +118,7 @@ test("legacy review keeps the candidate DOM bounded while selection covers the f
 
   assert.equal(content.querySelectorAll(".ent-cc-legacy-review-candidate").length, 300);
   assert.match(content.querySelector(".ent-cc-legacy-review-page-status")?.textContent ?? "", /1.*300.*650/u);
-  assert.match(content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /650 notes become/u);
+  assert.match(content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /650 notes will stay in the Index after you unlink this folder/u);
 
   const firstPageCheckbox = content.querySelectorAll(".ent-cc-legacy-review-candidate input[type=\"checkbox\"]")[0] as unknown as FakeElement & { checked: boolean };
   firstPageCheckbox.checked = false;
@@ -145,7 +145,7 @@ test("legacy review keeps the candidate DOM bounded while selection covers the f
   assert.ok(filteredCheckbox?.getAttribute("aria-describedby"));
 
   button(content, "Clear all notes").click();
-  assert.match(content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /0 notes become.*650 notes leave/u);
+  assert.match(content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /0 notes will stay in the Index after you unlink this folder.*650 notes leave/u);
   assert.equal((content.querySelector(".ent-cc-legacy-review-candidate input[type=\"checkbox\"]") as unknown as { checked: boolean }).checked, false);
 });
 
@@ -225,7 +225,7 @@ test("an oversized direct conversion defaults to no selection and explains its c
   const harness = reviewHost(plan);
   const surface = openReviewModal(harness.host, plan);
   assert.match(surface.content.querySelector(".ent-cc-legacy-review-capacity")?.textContent ?? "", /at most 1 more direct member/i);
-  assert.match(surface.content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /0 notes become.*2 notes leave/i);
+  assert.match(surface.content.querySelector(".ent-cc-legacy-review-summary")?.textContent ?? "", /0 notes will stay in the Index after you unlink this folder.*2 notes leave/i);
   assert.equal((button(surface.content, "Select all notes") as unknown as { disabled: boolean }).disabled, true);
 });
 

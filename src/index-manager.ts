@@ -21,6 +21,7 @@ import {
   type OpenedBaseGuard,
   IndexGroupModal,
   modalOwnerWindow,
+  renderPickerMeta,
   setGuardedTimer,
   StringPickerModal,
   TextPromptModal,
@@ -553,7 +554,7 @@ export class IndexManagerModal extends Modal {
     });
     const text = selector.createDiv({ cls: "ent-cc-manager-note-text" });
     text.createDiv({ cls: "ent-cc-manager-note-title", text: note.title });
-    text.createDiv({ cls: "ent-cc-picker-meta", text: note.meta });
+    renderPickerMeta(text, note.meta, note.path);
     const file = this.app.vault.getAbstractFileByPath(note.path);
     if (file instanceof TFile) {
       const open = row.createEl("button", { cls: "ent-cc-icon-button", attr: { "aria-label": `Open ${note.title}`, title: `Open ${note.title}`, type: "button" } });

@@ -1,6 +1,6 @@
 import { Modal, Notice, Setting, type App } from "obsidian";
 import { errorMessage, type AttachmentInsertionMode, type AttachmentStorageMode } from "./model";
-import { StringPickerModal } from "./modals";
+import { renderPath, StringPickerModal } from "./modals";
 import {
   AttachmentLinkInsertionError,
   MAX_ATTACHMENT_BYTES,
@@ -112,10 +112,13 @@ export class AttachmentImportModal extends Modal {
   onOpen(): void {
     this.modalEl.addClass("ent-cc-attachment-modal");
     this.setTitle("Attach files to note");
-    this.contentEl.createEl("p", {
+    const formats = "PDF, Word, PowerPoint, Excel, images, audio, video, ZIP, and more";
+    const description = this.contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: `Choose one or more files of any type: PDF, Word, PowerPoint, Excel, images, audio, video, ZIP, and more. Each file is copied into this vault and linked from ${this.notePath}. Your original files are not changed.`,
+      text: `Choose one or more files of any type: ${formats}. Each file is copied into this vault and linked from `,
     });
+    renderPath(description.createSpan(), this.notePath);
+    description.createSpan({ text: ". Your original files are not changed." });
 
     const fileSetting = new Setting(this.contentEl)
       .setName("Files")
@@ -197,7 +200,7 @@ export class AttachmentImportModal extends Modal {
     this.statusEl = this.contentEl.createDiv({ cls: "ent-cc-attachment-status" });
     this.statusEl.setAttribute("role", "alert");
     const footer = this.contentEl.createDiv({ cls: "ent-cc-modal-footer ent-cc-attachment-footer" });
-    const cancel = footer.createEl("button", { text: this.copiedWithoutLinks ? "Close" : "Cancel" });
+    const cancel = footer.createEl("button", { cls: "ent-cc-cancel-button", text: this.copiedWithoutLinks ? "Close" : "Cancel" });
     this.cancelButton = cancel;
     cancel.addEventListener("click", () => this.close());
     this.submitButton = footer.createEl("button", { cls: "mod-cta", text: "Attach" });
