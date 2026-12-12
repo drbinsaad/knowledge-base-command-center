@@ -4243,11 +4243,13 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     const state = await this.readBackPrimary(snapshot, committed);
     if (state === "ok") return;
     const text = "Your last change could not be confirmed as saved, so it was undone on screen. Check that the device has free space and that Sync has finished, then try again.";
-    if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
-    // Our write may have reached Sync before the other file replaced it: keep
-    // its record so that edit cannot come back through a merge. Callers cannot
-    // write over the other file: a reload is running or editing is stopped.
+    // Our write may have reached Sync before the file changed or became
+    // unreadable: keep its record so that edit cannot come back through a
+    // merge. Recording never writes. The callers' compensating write is
+    // skipped for "unchanged" and "unreadable" (marked below), and for
+    // "differs" a reload is running or editing is stopped.
     this.recordRejectedSemanticAttempts(snapshot);
+    if (state !== "differs") throw markPrimaryStoreWriteNotAttempted(new Error(text));
     // Another file arrived. The host may not tell us (it just stamped its own
     // write time), so start the Sync reload ourselves, never awaited here.
     // Without a baseline to merge against, or inside a reload, nothing can
@@ -7022,7 +7024,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           if (envelopeRollback.unsafeReason) {
             this.markPersistenceUncertain(`${envelopeRollback.unsafeReason} Knowledge bases remain read-only until Obsidian is restarted after the plugin data.json and a same-vault recovery are preserved.`);
           } else {
-            const compensationNeeded = this.advanceRejectedSemanticAttempts() || envelopeRollback.changed;
+            // A save KBCC knows never reached data.json (or whose read-back
+            // failed) is recorded but never compensated: the file on disk may be
+            // one KBCC did not read. The next ordinary save advances past it.
+            const compensationNeeded = primaryWriteMayHaveBeenAttempted
+              && (this.advanceRejectedSemanticAttempts() || envelopeRollback.changed);
             if (compensationNeeded && !this.externalReloadBusy) {
               try {
                 await this.saveStoreSnapshot();

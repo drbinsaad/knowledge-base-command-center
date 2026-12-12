@@ -150,6 +150,30 @@ test("A2: a cut-short data.json after the write is undone on screen and never wr
   assert.equal(JSON.parse(h.files.get(BACKUP) ?? "null").bases[0].data.settings.workspaceName, "Original name", ".bak keeps the committed store for the next start");
 });
 
+test("A2: a write whose read-back fails is recorded as a rejected attempt, still with no compensating write", async () => {
+  const h = harness({ [PRIMARY]: storeText("Original name") }, { tearAfterWrite: '{"version":14,"vaultId":"v' });
+  await h.plugin.loadPluginData(false);
+  await assert.rejects(rename(h.plugin, "Local edit"), /could not be confirmed as saved/i);
+  const rejected = (h.plugin as unknown as { rejectedSemanticAttemptsByBase: Map<string, unknown[]> }).rejectedSemanticAttemptsByBase;
+  const store = (h.plugin as unknown as { store: PluginStore }).store;
+  assert.ok((rejected.get(store.activeBaseId) ?? []).length > 0, "the attempt is recorded so a later Sync merge cannot bring the edit back");
+  assert.equal(h.primaryWrites.length, 1, "no compensating write");
+  // Once the file is readable again, the next ordinary save works and moves past the rejected attempt.
+  h.files.set(PRIMARY, storeText("Original name"));
+  await rename(h.plugin, "Second try");
+  assert.equal(h.plugin.data.settings.workspaceName, "Second try");
+  assert.equal(JSON.parse(h.files.get(PRIMARY) ?? "null").bases[0].data.settings.workspaceName, "Second try");
+});
+
+test("A2: a write overtaken by a synced file is recorded as a rejected attempt too", async () => {
+  const h = harness({ [PRIMARY]: storeText("Original name") }, { syncReplacesAfterWrite: storeText("From another device") });
+  await h.plugin.loadPluginData(false);
+  await assert.rejects(rename(h.plugin, "Local edit"), /could not be confirmed as saved/i);
+  const rejected = (h.plugin as unknown as { rejectedSemanticAttemptsByBase: Map<string, unknown[]> }).rejectedSemanticAttemptsByBase;
+  const store = (h.plugin as unknown as { store: PluginStore }).store;
+  assert.ok((rejected.get(store.activeBaseId) ?? []).length > 0);
+});
+
 test("A2: newer plugin data stays read-only and is never touched", async () => {
   const newer = JSON.stringify({ version: 9999, vaultId: "vault-future", bases: [] });
   const h = harness({ [PRIMARY]: newer });
@@ -273,6 +297,24 @@ test("A4: promoting a proposal or moving a canonical note with full storage is r
   };
   await assert.rejects(internal.promoteProposal(file.path, {
     title: "Laryngeal cleft", domain: "Laryngology", parentPath: "", topicKind: "condition", priority: "P1",
+    safetyCritical: true, curriculumId: "ENT-LAR-010", addToCollection: false,
+  }), /storage is full/i);
+  assert.deepEqual(renames, [], "no rename was sent");
+});
+
+test("A4: moving a canonical note to a new place with full storage is refused before any rename", async () => {
+  const h = harness({ [PRIMARY]: storeText("Original name") }, { quota: 100 });
+  await h.plugin.loadPluginData(false);
+  const renames: string[] = [];
+  const file = new TFile("ENT/Larynx/Topic.md");
+  const app = h.app as unknown as { vault: Record<string, unknown>; fileManager: Record<string, unknown>; metadataCache: Record<string, unknown> };
+  app.vault.getAbstractFileByPath = (path: string) => (path === file.path ? file : null);
+  app.vault.read = async () => "---\ntype: topic\ncurriculum_id: ENT-LAR-010\n---\nBody";
+  app.metadataCache.getFileCache = () => ({ frontmatter: { type: "topic", curriculum_id: "ENT-LAR-010" } });
+  app.fileManager.renameFile = async (_file: unknown, to: string) => { renames.push(to); };
+  const internal = h.plugin as unknown as { editCanonicalPlacement(path: string, value: unknown): Promise<unknown> };
+  await assert.rejects(internal.editCanonicalPlacement(file.path, {
+    title: "Laryngeal cleft moved", domain: "Laryngology", parentPath: "", topicKind: "condition", priority: "P1",
     safetyCritical: true, curriculumId: "ENT-LAR-010", addToCollection: false,
   }), /storage is full/i);
   assert.deepEqual(renames, [], "no rename was sent");
