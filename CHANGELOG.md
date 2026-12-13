@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.28.1
+
+### Phone and narrow-window layout
+
+- **Organize this note** on a phone: the close button sits below the status bar and is big enough to tap, the window uses the full width with one frame instead of frames inside frames, and an Arabic note title starts from the right with its folder and name in the right order.
+- **Manage index**: on a phone the "Why included" page no longer prints its explanation lines over each other or behind Close; it scrolls as one column. On phones and tablets the tabs and the Open icons are big enough to tap.
+- **Export / import center** and **Multi-base portfolio transfer**: the Export buttons no longer cover the note about archived Libraries, and on phones and tablets the tabs are big enough to tap. On a very narrow phone, such as a folded folding phone, the Export preview fits without sideways scrolling.
+- **Creation defaults**, **Manage knowledge bases** and **New knowledge base**: on phones the footer no longer covers a field or a button. In **Manage libraries** on a very narrow phone, "Delete permanently" fits its button. In **Library creation profiles**, the Configure button of an archived Library is no longer dimmed.
+- The topic form of the optional ENT clinical preset, and **Review legacy index source**: on phones the buttons at the bottom no longer cover form fields, the topic form no longer scrolls sideways, and the page buttons no longer sit over the last rows of the list.
+- **Organize vault notes** uses the width of a small phone better, so more of each note path is visible.
+- Rows that have no note now show their dashed edge, so they are easier to tell apart from rows that have a note.
+- In the windows that draw their own button rows, such as Attach file, Creation defaults, Export / import and Portfolio transfer, Cancel now has one look and the rows have one spacing. Other windows keep Obsidian's own Cancel button.
+- These layouts were checked in phone-size, folded-phone-size and tablet-size test browsers, not on a physical iPhone, iPad or folding phone.
+
+### Saving
+
+- After a save of the plugin's data file, KBCC now reads the file back. If the save of an edit cannot be confirmed, for example because the device dropped it, the file came out cut short or another device's file arrived at the same moment, the edit is undone on screen and a message says so. After a save it could not confirm, KBCC writes no repair copy, so in that case it does not write over a file it has not read. In rare cases knowledge bases then stay read-only until Obsidian is restarted, and the message says so. If a save made at startup or after a Sync merge cannot be confirmed, knowledge bases stay read-only until Obsidian is restarted.
+- The two actions of the optional ENT clinical preset that move a note, **Promote active topic proposal** and **Edit active canonical topic placement**, now first make a small test write, and are refused before the move if this device's storage does not keep it. The test does not guarantee that KBCC's whole repair record fits. A change that must first store an Undo record, including one that covers several knowledge bases, is refused before the knowledge-base data is written if that record cannot be stored. A portfolio import writes its recovery files first; those stay in the vault.
+- A rename made in Obsidian itself cannot be refused, because Obsidian has already moved the file. If KBCC then cannot save its repair record, the warning now really appears.
+- While **Create note** or **Quick append** is saving, the close X is dimmed like the other buttons. Before, it looked active but did nothing.
+- Known limit, as before this release: if KBCC's own save was confirmed and a Sync update arrives in the moment that save is finishing, an edit that was already saved can be rolled back and you are asked to make it again, and KBCC's repair write can then replace the copy that Sync just delivered.
+- These save checks run in automated tests with a simulated vault and simulated storage. They were not run in the Obsidian app, on a device with real full storage, or with two-device Sync.
+
+### Right-to-left text and wording
+
+- Paths that mix Arabic and English folder names keep their folders in the right order instead of being scrambled, in pickers, previews and details.
+- Counts read correctly, for example "1 group" and "2 groups", "1 destination selected" and "1 finding".
+- In Settings and in Quick entry, the names "Quick append" and "Linked index folders" now use one spelling. Some messages still say "Quick Append".
+- In **Organize this note**, "Keep current primary placement" is now **Keep where it is now**.
+- The summary line of **Review legacy index source** says plainly how many notes stay in the Index after you unlink the folder, and the empty organizer says what to do when the vault has no Markdown note.
+- The health check shows a Library's or heading's name instead of an internal key.
+- When a new note cannot be filed in its Library and KBCC removes the unused file, the message now says the file was removed using your Obsidian deletion settings instead of "moved to Obsidian's trash". If the file cannot be removed it is kept and the message says so, as before. This closes the known limit named in 0.28.0.
+
+### Maintenance
+
+- Minimum Obsidian remains 1.13.0. The plugin ID, command IDs and data formats are unchanged. No runtime dependencies or network access are added.
+- The maintainer raised the size limits for these changes: CSS to 180,000 raw / 26,000 gzip bytes (was 175,000 / 23,700) and the JavaScript gzip limit to 355,000 bytes (was 350,000). The JavaScript raw limit stays 1,320,000 bytes.
+- Release process: a release tag must now point at the newest commit on `main`, the release is published through a draft, and a last read-only step checks the published release (four files, checksums, attestations, notes, not a draft, immutable). Version tags are protected, and from this release on the files and tag of a published release cannot be changed. This release is the first to run these steps on this repository.
+- Physical iPhone/iPad, a folding phone, VoiceOver, native touch/keyboard and two-device Sync remain **unverified** for 0.28.1, and no check of this release was run in the Obsidian app itself: the layouts were checked in test browsers and the save handling in automated tests. See the [0.28.1 evidence](https://github.com/drbinsaad/knowledge-base-command-center/blob/0.28.1/docs/release-evidence/0.28.1-iphone.md).
+
 ## 0.28.0
 
 ### Getting to KBCC

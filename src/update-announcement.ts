@@ -20,21 +20,21 @@ interface ParsedSemanticVersion {
   prerelease: string[] | null;
 }
 
-export const UPDATE_ANNOUNCEMENT_0_28_0: UpdateAnnouncement = {
-  version: "0.28.0",
-  title: "What’s new in Knowledge Base Command Center 0.28.0",
-  intro: "Quicker ways into KBCC, and an already open note comes to the front.",
+export const UPDATE_ANNOUNCEMENT_0_28_1: UpdateAnnouncement = {
+  version: "0.28.1",
+  title: "What’s new in Knowledge Base Command Center 0.28.1",
+  intro: "Phone layout fixes across KBCC windows, and a save that fails is now noticed.",
   highlights: [
-    "The obsidian://kbcc-open link opens KBCC, for example from a Home Screen shortcut. New commands Open inbox and Open index; every command has an icon.",
-    "A note that is already open comes to the front in its own tab instead of opening again.",
-    "Two new settings, off by default: New tab buttons and Short command names. The tab is now titled KBCC.",
-    "Text typed in settings is saved when the app is hidden or quits. An import dialog can no longer be closed while it is still running.",
+    "On phones, footers no longer cover fields or text in the Library, knowledge-base, Export, Manage index and topic windows, and tabs are big enough to tap.",
+    "If the save of an edit to KBCC data cannot be confirmed, the edit is undone on screen and a message says so.",
+    "Paths that mix Arabic and English folder names keep their folders in order. Organize this note has a close button you can reach and plainer wording.",
+    "Counts read correctly (1 group, 2 groups), more windows share one Cancel look and button spacing, and the close X is dimmed while Create note or Quick append is saving.",
   ],
-  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.0",
+  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.1",
 };
 
 const ANNOUNCEMENTS = new Map<string, UpdateAnnouncement>([
-  [UPDATE_ANNOUNCEMENT_0_28_0.version, UPDATE_ANNOUNCEMENT_0_28_0],
+  [UPDATE_ANNOUNCEMENT_0_28_1.version, UPDATE_ANNOUNCEMENT_0_28_1],
 ]);
 
 function parseSemanticVersion(value: string): ParsedSemanticVersion | null {

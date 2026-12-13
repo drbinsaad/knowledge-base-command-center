@@ -1,6 +1,24 @@
-# 0.28.0 device and Sync smoke record
+# 0.28.1 device and Sync smoke record
 
-Active candidate: 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings. Physical iPhone/iPad, native touch/keyboard, VoiceOver, controlled two-device Sync and a real quit of the Obsidian app are **Unverified — Unexecuted**. Publication depends on a [maintainer-authorized waiver for 0.28.0 only](0.28.0-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+Active candidate: 0.28.1 Phone layout, saving, right-to-left paths and wording. Physical iPhone/iPad, a folding phone, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**. Publication depends on a [maintainer-authorized waiver for 0.28.1 only](0.28.1-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+
+| Flow | Pass criteria | Physical result |
+| --- | --- | --- |
+| Organize this note | Close button below the status bar and tappable; one frame; Arabic title and path in order. | Unexecuted |
+| Window footers | No footer covers a field, button or text in Manage index, Export / import, Portfolio, Library, knowledge-base, topic-form and legacy-review windows; nothing scrolls sideways. | Unexecuted |
+| Folding phone | The same windows fit folded and unfolded; "Delete permanently" fits its button. | Unexecuted |
+| Right-to-left paths | Mixed Arabic and English paths keep their folder order. | Unexecuted |
+| Failed save | An edit whose save cannot be confirmed is undone on screen with a message; no repair write follows that save. | Unexecuted |
+| Full storage | With no room for the repair record, the ENT clinical preset's proposal promotion and canonical placement are refused before the note moves. | Unexecuted |
+| Native input | Keyboard, VoiceOver, large text, safe areas and orientation keep these flows usable. | Unexecuted |
+| Two-device Sync | After a save that could not be confirmed, a data file that arrived is not written over (the changelog's known limit for a file that arrives just as a save finishes still applies); organization data settles safely; unsupported data remains read-only. | Unexecuted |
+| Update news | 0.28.0 upgrade displays 0.28.1 highlights once with its exact release link. | Unexecuted |
+
+The automated gates use emulated viewports and a synthetic host; they do not execute these physical rows.
+
+## Historical 0.28.0 device and Sync smoke record
+
+Historical candidate: 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings. Physical iPhone/iPad, native touch/keyboard, VoiceOver, controlled two-device Sync and a real quit of the Obsidian app are **Unverified — Unexecuted**, under the [maintainer-authorized waiver for 0.28.0 only](0.28.0-iphone.md). This is not a physical-device Pass. No historical approval is reused.
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |
