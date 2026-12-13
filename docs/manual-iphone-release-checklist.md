@@ -2,9 +2,23 @@
 
 Complete this checklist on a physical iPhone before tagging a release that changes search, navigation, modals, import/export, Sync handling, or mobile styles. Simulator and automated DOM results may accompany this record but do not replace it.
 
-## 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings
+## 0.28.1 Phone layout, saving, right-to-left paths and wording
 
-Status: **Unverified — not executed on a physical iPhone or iPad.** Publication of 0.28.0 depends on a maintainer-authorized waiver for 0.28.0 only, recorded in the [0.28.0 evidence](release-evidence/0.28.0-iphone.md). Automated checks and Mac-app checks supplement, but do not execute, these physical rows. No earlier waiver is reused.
+Status: **Unverified — not executed on a physical iPhone, iPad or folding phone.** Publication of 0.28.1 depends on a maintainer-authorized waiver for 0.28.1 only, recorded in the [0.28.1 evidence](release-evidence/0.28.1-iphone.md). Automated checks in emulated phone, folded-phone and tablet sizes supplement, but do not execute, these physical rows. No earlier waiver is reused.
+
+1. On iPhone, open **Organize this note** and verify the close button sits below the status bar and can be tapped, the window has one frame, and an Arabic note title starts from the right with its folder and name in order.
+2. On iPhone and on a folding phone, folded and unfolded, open Manage index, the Export / import center, Multi-base portfolio transfer, Creation defaults, Manage knowledge bases, New knowledge base, Manage libraries, the ENT clinical topic form and Review legacy index source. Verify no footer covers a field, a button or text, nothing scrolls sideways, tabs and icons can be tapped, and "Delete permanently" fits its button.
+3. Verify paths that mix Arabic and English folder names keep their folder order in pickers, previews and details, and that counts, "Quick append", "Linked index folders" and **Keep where it is now** read as written in the changelog.
+4. Start **Create note** and **Quick append** and verify the close X is dimmed while the save runs. Verify Cancel has one look in Attach file, Creation defaults, Export / import and Portfolio transfer, and that rows without a note show a dashed edge.
+5. With no room left in the device's storage for Obsidian, verify the ENT clinical preset's proposal promotion and canonical placement are refused before the note moves, and that an edit whose save cannot be confirmed is undone on screen with a message. Use a synthetic vault only.
+6. Verify VoiceOver, native keyboard, large text, safe areas, RTL, orientation and touch target usability on physical iPhone/iPad, and with two devices that after a save that could not be confirmed no repair write lands on a data file that arrived through Sync. The known limit in the changelog, for a file that arrives just as a save finishes, still applies.
+7. Upgrade from 0.28.0 and verify four highlights, reachable actions, no replay after reload and exactly https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.1 in What's new.
+
+All physical rows remain **Unexecuted**. This is not a physical-device Pass.
+
+## Historical 0.28.0 Ways into KBCC, opening notes, phone layout, imports and settings
+
+Status: **Maintainer-authorized waiver for 0.28.0 only — Unverified — not executed on a physical iPhone or iPad.** On 11 December 2026 the maintainer authorized publication of 0.28.0, naming the scope and waiving the untested physical checks for 0.28.0 only; the exact words are in the [0.28.0 evidence](release-evidence/0.28.0-iphone.md). Automated checks and Mac-app checks supplement, but do not execute, these physical rows. No earlier waiver is reused.
 
 1. On iPhone and iPad, open KBCC with an Apple Shortcut that uses `obsidian://kbcc-open`, and verify one KBCC tab comes to the front. Run **Open inbox** and **Open index** from the mobile toolbar and verify every KBCC toolbar command shows an icon.
 2. Turn on **New tab buttons**, open a New tab and verify **Knowledge base** and **Quick entry** work; turn it off and verify the buttons are gone. Turn on **Short command names** and verify the command list shows KBCC commands with the short "KBCC" prefix (a long command name can still take two lines); turn it off. Verify the tab title reads KBCC.
