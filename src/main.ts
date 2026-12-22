@@ -448,6 +448,8 @@ interface PluginDataLoadResult {
 type PluginDataRead = { value: unknown } | { error: unknown };
 
 interface ExternalPluginDataCapture {
+  /** Read by the pre-write check, not by Obsidian's own callback. */
+  handed?: true;
   read: PluginDataRead;
   adapterWriteGeneration: number;
 }
@@ -544,7 +546,14 @@ interface NoteOrganizerFileFactContext {
 
 class ExternalSettingsSupersededError extends Error {}
 class CorruptPrimarySupersededError extends Error {}
+class StartupPrimarySupersededError extends Error {}
 class SemanticConflictRescueError extends Error {}
+
+/** Refused writes in one Sync reload before KBCC stops writing over a file that something keeps replacing. */
+const UNREAD_PRIMARY_LIMIT = 3;
+
+/** data.json could not be read, or a damaged one could not be copied: nothing was written. */
+class UncheckedPrimaryError extends Error {}
 
 /**
  * Preserve the original error type while recording that saveData was never
@@ -727,6 +736,23 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   private persistenceUncertain = false;
   /** A save was recorded as rejected because its read-back failed; no compensating write may follow until a save is confirmed. */
   private unconfirmedSaveRecorded = false;
+  /** Canonical text of the data.json KBCC last took in, or wrote and read back; null when there was none. */
+  private knownPrimary: string | null = null;
+  /** The store last handed to saveData. It may be on disk even when that save could not be confirmed. */
+  private attemptedPrimary: unknown = null;
+  /** Exact text of an unreadable data.json that is KBCC's own cut-short write or already has a kept copy. */
+  private tornPrimary: string | null = null;
+  /** Another device's file that the startup write replaced; merged once startup has a baseline. */
+  private replacedAtStartup: { value: unknown } | null = null;
+  /** Unread files found by the current Sync reload's own writes. */
+  private previousPrimary: string | null = null;
+  private deferredReloadCount = 0;
+  // A newer-version or unreadable file still to be put back; outlives the reload that found it.
+  private owedRestore: { outcome: ExternalCaptureOutcome; own: Set<string> } | null = null;
+  private unreadRefusalCount = 0;
+  private unreadPrimaryRounds = 0;
+  /** Obsidian is quitting or hidden, so a refusal message may never be seen. */
+  private leaving = false;
   /** Exact .bak text this instance last wrote and the Sync generation it was written under; never proof that a kept copy exists. */
   private ownBackupWrite: { text: string; generation: number } | null = null;
   private lastConflictRescueStore = "";
@@ -1302,14 +1328,17 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         // app, so save a typed Settings draft now. At quit, Obsidian waits for
         // running saves, at most 3 s.
         this.registerEvent(this.app.workspace.on("quit", (tasks) => {
+          this.leaving = true;
           this.settingsTab?.flushTextDraftBeforeUnload();
           const barrier = this.appWriteBarrier;
           tasks.addPromise(Promise.race([
-            Promise.all([this.saveQueue, barrier?.tail, barrier?.logicalTail]),
+            // A save can hand another device's file to a reload; wait for that too.
+            Promise.all([this.saveQueue, barrier?.tail, barrier?.logicalTail]).then(() => this.externalReloadPromise).catch(() => undefined),
             new Promise((resolve) => window.setTimeout(resolve, 3000)),
           ]));
         }));
         this.registerDomEvent(document, "visibilitychange", () => {
+          this.leaving = document.hidden;
           if (document.hidden) this.settingsTab?.flushTextDraftBeforeUnload();
         });
       }
@@ -3391,6 +3420,12 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           : "Plugin data could not be parsed. The automatic same-device backup was opened read-only because the unreadable data.json could not be preserved; copy both files manually before repairing anything.", 12000);
       }
     }
+    if (capturedRead === undefined) {
+      // Before migration, so this is what is on disk. After a backup restore
+      // nothing was read: only the exact unreadable text is known.
+      if (!restoredFromBackup && !corruptStorePreservationFailed) this.rememberPrimary(loaded);
+      this.tornPrimary = corruptPrimaryGuard?.expectedRaw ?? null;
+    }
     const sourceWasMissing = loaded === null
       || loaded === undefined
       || (typeof loaded === "object" && !Array.isArray(loaded) && Object.keys(loaded).length === 0);
@@ -3646,10 +3681,12 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       // rejected startup writeback must not abort onload, or the view, every
       // command, and the settings tab never register and the user cannot even
       // reach the recovery guidance this warning gives them.
-      if (error instanceof CorruptPrimarySupersededError) {
-        this.dataCompatibilityWarning = "data.json changed through Sync while automatic corrupt-file recovery was being prepared. The newer primary was not overwritten; restart Obsidian to load it. The recovered backup remains open read-only until then.";
+      if (error instanceof CorruptPrimarySupersededError || error instanceof StartupPrimarySupersededError) {
+        this.dataCompatibilityWarning = error instanceof StartupPrimarySupersededError
+          ? error.message
+          : "data.json changed through Sync while automatic corrupt-file recovery was being prepared. The newer primary was not overwritten; restart Obsidian to load it. The recovered backup remains open read-only until then.";
         new Notice(this.dataCompatibilityWarning, 15000);
-        console.warn("Knowledge Base Command Center cancelled corrupt-file recovery because data.json changed", error);
+        console.warn("Knowledge Base Command Center cancelled its startup write because data.json changed", error);
         return {
           recognizedStore,
           hasVaultId: Boolean(this.store.vaultId),
@@ -3687,6 +3724,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // model.ts migrateStore), so it is authoritative for rename binding. A
     // provisional ID that merely arrives through Sync in this session is not.
     if (capturedRead === undefined && !sourceWasMissing) this.startupPersistedVaultId = this.store.vaultId;
+    if (this.replacedAtStartup) {
+      const replaced = this.replacedAtStartup;
+      this.replacedAtStartup = null;
+      void this.reloadExternalSettings({ read: replaced, adapterWriteGeneration: -1 });
+    }
     return {
       recognizedStore,
       hasVaultId: recognizedStore && Boolean(this.store.vaultId),
@@ -3813,6 +3855,9 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     try {
       await this.saveStoreSnapshot();
     } catch (error) {
+      const unseenDraft = error instanceof ExternalSettingsSupersededError && (this.leaving || this.unloaded)
+        ? this.neutralSyncedStore(this.store)
+        : null;
       // Direct settings controls can fail before any higher-level transaction
       // owns rollback. Do not leave a rejected save looking newer than the
       // committed base; a later overlapping call owns a different timestamp
@@ -3869,6 +3914,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           }
         }
       }
+      if (unseenDraft) await this.rescueUnseen(unseenDraft, "A setting typed just before Obsidian closed was not saved, because a change from another device had arrived. This copy holds that setting.");
       throw error;
     }
   }
@@ -4221,6 +4267,132 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     }
   }
 
+  private rememberPrimary(value: unknown): void {
+    const before = this.knownPrimary;
+    try {
+      this.knownPrimary = value === null || value === undefined ? null : canonicalJsonString(value);
+    } catch {
+      // Too deeply nested to compare: it stays unread, so it is never replaced.
+      this.knownPrimary = null;
+    }
+    if (before !== this.knownPrimary) this.previousPrimary = before;
+  }
+
+  /** KBCC's own content as it stands now: the last attempted save and the last two known files. */
+  private ownPrimaries(): Set<string> {
+    const own = new Set<string>();
+    if (this.knownPrimary !== null) own.add(this.knownPrimary);
+    if (this.previousPrimary !== null) own.add(this.previousPrimary);
+    try {
+      if (this.attemptedPrimary) own.add(canonicalJsonString(this.attemptedPrimary));
+    } catch {
+      // Too deeply nested to compare: it is then treated as another device's file.
+    }
+    return own;
+  }
+
+  private isOneOf(contents: Set<string>, value: unknown): boolean {
+    try {
+      return contents.has(canonicalJsonString(value));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The content of data.json when KBCC has not taken it in, else null. Reads in
+   * the calling turn. `replacing` is the read queued with the write itself: too
+   * late to refuse, so it only reports. An unreadable file is kept as an exact
+   * copy first, unless it is KBCC's own cut-short write.
+   */
+  private async findUnreadPrimary(replacing = false): Promise<{ value: unknown; raw: string } | null> {
+    const dir = this.manifest.dir;
+    if (!dir) return null;
+    const path = normalizePath(`${dir}/data.json`);
+    let raw: string;
+    try {
+      raw = await this.app.vault.adapter.read(path);
+    } catch (error) {
+      if (replacing) {
+        // No file is expected before the first save; a failed read of a known one is worth a trace.
+        if (this.knownPrimary !== null) console.error("Knowledge Base Command Center could not read data.json as it saved, so a change from another device may have been replaced without a copy", error);
+        return null;
+      }
+      if (!(await this.app.vault.adapter.exists(path))) return null;
+      console.error("Knowledge Base Command Center could not read data.json before saving", error);
+      throw new UncheckedPrimaryError("The plugin's data file could not be read, so your last change was not saved. Try again in a moment.");
+    }
+    let value: unknown;
+    try {
+      value = JSON.parse(raw) as unknown;
+    } catch {
+      if (raw === this.tornPrimary) return null;
+      if (!this.attemptedPrimary || !JSON.stringify(this.attemptedPrimary, undefined, 2).startsWith(raw)) {
+        try {
+          await this.keepExactBackupCopy(raw, "data.json.corrupt-");
+        } catch (error) {
+          console.error("Knowledge Base Command Center could not keep an unreadable data.json", error);
+          const text = "The plugin's data file is damaged and a copy of it could not be kept";
+          if (!replacing) throw new UncheckedPrimaryError(`${text}, so your last change was not saved. Check that the device has free space, then try again.`);
+          new Notice(`${text}. Your last change replaced it.`, 15000);
+          return null;
+        }
+      }
+      this.tornPrimary = raw;
+      return null;
+    }
+    if (value === null || (typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0)) return null;
+    const text = canonicalJsonString(value);
+    if (text !== this.knownPrimary && (!this.attemptedPrimary || text !== canonicalJsonString(this.attemptedPrimary))) return { value, raw };
+    this.knownPrimary = text;
+    return null;
+  }
+
+  /** Hand an unread data.json to the Sync reload (never awaited here) and refuse the write that would replace it. */
+  private refuseUnreadPrimary(unread: { value: unknown }): never {
+    this.unreadRefusalCount += 1;
+    void this.reloadExternalSettings({ read: unread, adapterWriteGeneration: this.adapterWriteGeneration });
+    throw new ExternalSettingsSupersededError("A change from another device arrived just before this edit was saved. Your edit was not saved, so that change is not lost. Try your edit again.");
+  }
+
+  /**
+   * The only place that replaces data.json. One more read is queued in the same
+   * turn as the write; Obsidian runs both in order, so its own Sync cannot get
+   * between them. An unread file seen there was just replaced, but its content
+   * is still held: it goes to the reload, which merges or restores it.
+   */
+  private async replacePrimary(snapshot: unknown, atStartup = false): Promise<void> {
+    const replacing = this.findUnreadPrimary(true);
+    this.attemptedPrimary = snapshot;
+    try {
+      await this.saveData(snapshot);
+    } finally {
+      // Count settled adapter writes even when the adapter reports failure:
+      // a partially completed write can still have replaced data.json.
+      this.adapterWriteGeneration += 1;
+      const replaced = await replacing;
+      // On disk first: the app can be closed, or the reload can stop, before it is merged.
+      if (replaced) await this.keepReplacedPrimary(replaced.raw);
+      if (replaced && this.unloaded) await this.rescueUnseen(replaced.value as PluginStore, "A change from another device was replaced while the plugin was closing. This copy holds that change.");
+      else if (replaced && atStartup) this.replacedAtStartup = replaced;
+      else if (replaced) void this.reloadExternalSettings({ read: replaced, adapterWriteGeneration: -1 });
+    }
+  }
+
+  private async keepReplacedPrimary(raw: string): Promise<void> {
+    try {
+      await this.keepExactBackupCopy(raw);
+    } catch (error) {
+      console.error("Knowledge Base Command Center could not keep a replaced data.json", error);
+      new Notice("A change from another device was replaced just before it could be read, and a copy of it could not be kept. Check that the device has free space.", 15000);
+    }
+  }
+
+  private async rescueUnseen(store: PluginStore, reason: string): Promise<void> {
+    const path = await this.writeConflictRescueStore(store, reason);
+    new Notice(path ? `${reason} It was kept at ${path}.` : `${reason} It could not be written.`, 15000);
+  }
+
   /**
    * Obsidian 1.15.1 swallows data.json write errors, so saveData always
    * resolves. Read the file back and say what is on disk: "ok" (our snapshot),
@@ -4238,7 +4410,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       return "unreadable";
     }
     const text = canonicalJsonString(found);
-    if (text === canonicalJsonString(expected)) return "ok";
+    if (text === canonicalJsonString(expected)) {
+      this.knownPrimary = text;
+      return "ok";
+    }
     return committed && text === canonicalJsonString(committed) ? "unchanged" : "differs";
   }
 
@@ -4307,25 +4482,32 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       if (guardExternalGeneration && externalGeneration !== this.externalChangeGeneration) {
         throw new ExternalSettingsSupersededError("Knowledge-base data changed through Sync while the backup was being refreshed. The primary store was not written; try the local edit again after the synced copy reloads.");
       }
+      // Only the startup write names its own backup authority.
+      const atStartup = explicitBackupAuthority !== undefined;
+      let unread: { value: unknown } | null = null;
+      // The corrupt-file guard compares the exact bytes itself.
       if (primaryStoreGuard) await primaryStoreGuard();
-      // The guard above awaits adapter I/O, so sample Sync generation again at
+      else unread = await this.findUnreadPrimary();
+      // The check above awaits adapter I/O, so sample Sync generation again at
       // the final no-await boundary immediately before invoking saveData.
       if (guardExternalGeneration && externalGeneration !== this.externalChangeGeneration) {
         throw new ExternalSettingsSupersededError("Knowledge-base data changed through Sync before the primary store write. The primary store was not written; try the local edit again after the synced copy reloads.");
       }
+      // Startup has no baseline to merge with, so it stops read-only instead.
+      if (unread && atStartup) throw new StartupPrimarySupersededError("A change from another device arrived while Knowledge Base Command Center was starting. That change was not overwritten. Restart Obsidian to load it; organization is read-only until then.");
+      if (unread) this.refuseUnreadPrimary(unread);
       primaryStoreWriteEntered = true;
       try {
-        await this.saveData(snapshot);
+        await this.replacePrimary(snapshot, atStartup);
       } catch (error) {
         this.recordRejectedSemanticAttempts(snapshot);
         throw error;
-      } finally {
-        // Count settled adapter writes even when the adapter reports failure:
-        // a partially completed write can still have replaced data.json.
-        this.adapterWriteGeneration += 1;
       }
       await this.confirmPrimaryWrite(snapshot, !allowDuringExternalReload);
-      if (guardExternalGeneration && externalGeneration !== this.externalChangeGeneration) {
+      // A confirmed save with a committed baseline stays: the waiting reload
+      // merges it. The reload's own write and a first save start over instead.
+      if (guardExternalGeneration && externalGeneration !== this.externalChangeGeneration
+        && (allowDuringExternalReload || !this.committedStoreSnapshot)) {
         this.recordRejectedSemanticAttempts(snapshot);
         throw new ExternalSettingsSupersededError("Knowledge-base data changed through Sync while this edit was saving. The local edit was rolled back; try it again after the synced copy reloads.");
       }
@@ -4497,15 +4679,13 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         throw new ExternalSettingsSupersededError("A newer synced settings file arrived before the captured file could be restored.");
       }
       await this.writeStoreBackup(snapshot);
+      const unread = await this.findUnreadPrimary();
       if (expectedExternalGeneration !== this.externalChangeGeneration) {
         throw new ExternalSettingsSupersededError("A newer synced settings file arrived while the recovery backup was being refreshed. The primary store was not written.");
       }
+      if (unread) this.refuseUnreadPrimary(unread);
       primaryStoreWriteEntered = true;
-      try {
-        await this.saveData(snapshot);
-      } finally {
-        this.adapterWriteGeneration += 1;
-      }
+      await this.replacePrimary(snapshot);
       if (await this.readBackPrimary(snapshot, null) !== "ok" && expectedExternalGeneration === this.externalChangeGeneration) {
         throw new Error("The captured data.json could not be confirmed after it was restored.");
       }
@@ -4963,27 +5143,45 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
    *
    * "superseded" means a newer callback fenced the write, so the caller must
    * re-enter the drain loop without recording an outcome or refreshing views.
+   * "deferred" means data.json was replaced again before every write: the merge
+   * stays in memory and the next save writes it.
    */
   private async persistMergedExternalStore(
     outcome: ExternalCaptureOutcome,
     workingStore: PluginStore,
-  ): Promise<"superseded" | "settled"> {
+  ): Promise<"superseded" | "settled" | "deferred"> {
     const capturedFileMayHaveBeenOverwritten = this.adapterWriteGeneration !== outcome.capture.adapterWriteGeneration;
-    if (!outcome.needsWriteback && !capturedFileMayHaveBeenOverwritten) {
-      // The latest captured file already contains this payload.
+    const alreadyOnDisk = !outcome.needsWriteback && !capturedFileMayHaveBeenOverwritten;
+    if (alreadyOnDisk || this.unreadPrimaryRounds >= UNREAD_PRIMARY_LIMIT) {
+      // The latest captured file already contains this payload, or keeps changing.
       this.committedStoreSnapshot = this.neutralSyncedStore(workingStore);
       this.rollbackStoreSnapshot = cloneJsonValue(this.committedStoreSnapshot);
       this.persistDeviceLocalStateSafely();
-      return "settled";
+      if (alreadyOnDisk) return "settled";
+      this.deferredReloadCount += 1;
+      new Notice("The plugin's data file keeps changing, so the combined changes are not saved yet. They will be saved with your next edit.", 12000);
+      return "deferred";
     }
     const writebackGeneration = this.externalChangeGeneration;
-    try {
-      await this.saveStoreSnapshot(true, writebackGeneration);
-    } catch (error) {
-      if (error instanceof ExternalSettingsSupersededError) return "superseded";
-      this.markPersistenceUncertain(`Synced knowledge bases were merged in memory, but the merged data could not be saved (${errorMessage(error)}). The attempted write may have reached data.json; organization remains read-only until Obsidian is restarted after every base and data.json are preserved.`);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.saveStoreSnapshot(true, writebackGeneration);
+      } catch (error) {
+        if (error instanceof ExternalSettingsSupersededError) return "superseded";
+        if (error instanceof UncheckedPrimaryError) {
+          // Nothing was written, so this never turns KBCC read-only.
+          if (attempt < 2) continue;
+          this.committedStoreSnapshot = this.neutralSyncedStore(workingStore);
+          this.rollbackStoreSnapshot = cloneJsonValue(this.committedStoreSnapshot);
+          this.persistDeviceLocalStateSafely();
+          this.deferredReloadCount += 1;
+          new Notice("The plugin's data file could not be checked, so the combined changes are not saved yet. They will be saved with your next edit.", 12000);
+          return "deferred";
+        }
+        this.markPersistenceUncertain(`Synced knowledge bases were merged in memory, but the merged data could not be saved (${errorMessage(error)}). The attempted write may have reached data.json; organization remains read-only until Obsidian is restarted after every base and data.json are preserved.`);
+      }
+      return "settled";
     }
-    return "settled";
   }
 
   /**
@@ -4995,7 +5193,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
    * "superseded" means a newer callback fenced the restore, so the caller must
    * re-enter the drain loop without recording an outcome or refreshing views.
    */
-  private async preserveBlockedExternalCapture(outcome: ExternalCaptureOutcome): Promise<"superseded" | "settled"> {
+  private async preserveBlockedExternalCapture(outcome: ExternalCaptureOutcome): Promise<"superseded" | "settled" | "deferred"> {
     if (outcome.rescueStore) {
       const rescuePath = await this.writeConflictRescueStore(
         outcome.rescueStore,
@@ -5007,6 +5205,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         ? `${outcome.blockingWarning} The prior valid synced state was preserved in a private rescue at ${rescuePath}.`
         : `${outcome.blockingWarning} Automatic rescue of the prior valid synced state failed; do not restart Obsidian until you export every base or copy the plugin data.json.`;
       this.dataCompatibilityWarning = outcome.blockingWarning;
+      // Written once: a restore tried again must not repeat the copy or its message.
+      outcome.rescueStore = null;
       new Notice(outcome.blockingWarning, 15000);
     }
     const capturedFileMayHaveBeenOverwritten = this.adapterWriteGeneration !== outcome.capture.adapterWriteGeneration;
@@ -5015,16 +5215,30 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     this.retainedExternalSettingsPayload = cloneJsonValue(capturedRead.value);
     const restoreGeneration = this.externalChangeGeneration;
     try {
-      await this.restoreCapturedPluginData(outcome.capture, restoreGeneration);
+      try {
+        await this.restoreCapturedPluginData(outcome.capture, restoreGeneration);
+      } catch (error) {
+        if (!(error instanceof UncheckedPrimaryError)) throw error;
+        await this.restoreCapturedPluginData(outcome.capture, restoreGeneration);
+      }
       this.retainedExternalSettingsPayload = null;
     } catch (error) {
       if (error instanceof ExternalSettingsSupersededError) return "superseded";
+      if (error instanceof UncheckedPrimaryError) {
+        new Notice("The plugin's data file could not be checked, so the file from another device was not put back. Keep a copy of the plugin data before restarting Obsidian.", 15000);
+        return "deferred";
+      }
       this.markPersistenceUncertain(`${outcome.blockingWarning} The captured file is retained in memory, but restoring it to data.json failed (${errorMessage(error)}). The file may now contain an uncertain partial write; do not restart Obsidian until data.json and every base are preserved.`);
     }
     return "settled";
   }
 
-  async onExternalSettingsChange(): Promise<void> {
+  onExternalSettingsChange(): Promise<void> {
+    return this.reloadExternalSettings();
+  }
+
+  /** `handed` is a file the pre-write check has already read; the host's own callback passes none. */
+  private async reloadExternalSettings(handed?: ExternalPluginDataCapture): Promise<void> {
     if (this.unloaded) return;
     this.adoptSharedPersistenceUncertainty();
     if (this.persistenceUncertain) {
@@ -5049,7 +5263,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
     // No await may be introduced above the coalescing return below.
     this.externalChangeGeneration += 1;
     this.externalReloadBusy = true;
-    this.externalReloadCaptures.push(this.captureExternalPluginData(this.adapterWriteGeneration));
+    if (handed) this.unreadPrimaryRounds += 1;
+    this.externalReloadCaptures.push(handed ? Promise.resolve({ ...handed, handed: true as const }) : this.captureExternalPluginData(this.adapterWriteGeneration));
     this.externalReloadPending = true;
     if (this.externalReloadPromise) return this.externalReloadPromise;
     let settledReviewVersion = this.noteOrganizerReviewVersion();
@@ -5076,6 +5291,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
       // this promise settles; no callback can attach to a worker that has
       // already stopped draining captures.
       await Promise.resolve();
+      this.unreadPrimaryRounds = 0;
       try {
         const initialCommittedStore = this.committedStoreSnapshot
           ? cloneJsonValue(this.committedStoreSnapshot)
@@ -5088,6 +5304,9 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
         let baselineTrust: ExternalReloadBaselineTrust = initialCommittedStore
           ? isFreshVaultId(initialCommittedStore.vaultId) ? "fresh" : "identified"
           : "none";
+        // A blocked file that a local write replaced, still to be put back, and
+        // the content that was KBCC's own when it was found.
+        let pendingRestore: { outcome: ExternalCaptureOutcome; own: Set<string> } | null = this.owedRestore;
         do {
           this.externalReloadPending = false;
           await this.waitForOperationsIdle();
@@ -5132,6 +5351,10 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           // baselineTrust accumulate across the whole batch.
           let latestOutcome: ExternalCaptureOutcome | null = null;
           for (const capture of captures) {
+            // A callback that only read KBCC's own file must not displace it.
+            // Neither must a read that saw nothing.
+            if (pendingRestore && !capture.handed && (!("value" in capture.read) || !capture.read.value || Object.keys(asUnknownRecord(capture.read.value)).length === 0 || this.isOneOf(pendingRestore.own, capture.read.value))) continue;
+            const own = this.ownPrimaries();
             const outcome = await this.resolveExternalCaptureOutcome(
               capture,
               workingStore,
@@ -5141,6 +5364,11 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
             latestOutcome = outcome;
             workingStore = outcome.workingStore;
             baselineTrust = outcome.baselineTrust;
+            // Only now is that file taken in; an unreadable or missing one never is.
+            if ("value" in capture.read && capture.read.value) this.rememberPrimary(capture.read.value);
+            pendingRestore = !outcome.compatible && "value" in capture.read && this.adapterWriteGeneration !== capture.adapterWriteGeneration
+              ? { outcome, own }
+              : null;
             // Cache invalidation happens inside the resolver, in the same turn
             // as the store publication it belongs to.
           }
@@ -5148,16 +5376,23 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
           // A newer callback already owns data.json. Drain it before attempting
           // any write for the batch we just processed.
           if (this.externalReloadPending || this.externalReloadCaptures.length > 0) continue;
+          latestOutcome ??= pendingRestore?.outcome ?? null;
 
+          let deferred = false;
           if (latestOutcome?.compatible) {
-            if (await this.persistMergedExternalStore(latestOutcome, workingStore) === "superseded") continue;
+            this.owedRestore = null;
+            const persisted = await this.persistMergedExternalStore(latestOutcome, workingStore);
+            if (persisted === "superseded") continue;
+            deferred = persisted === "deferred";
           } else if (latestOutcome?.blockingWarning) {
-            if (await this.preserveBlockedExternalCapture(latestOutcome) === "superseded") continue;
+            const kept = await this.preserveBlockedExternalCapture(latestOutcome);
+            if (kept === "superseded") continue;
+            this.owedRestore = kept === "deferred" ? pendingRestore : null;
           }
           if (latestOutcome) {
             // Computed after the write attempts so a markPersistenceUncertain
             // raised by either of them downgrades the recorded outcome.
-            reloadOutcome = latestOutcome.compatible && !latestOutcome.blockingWarning && !this.persistenceUncertain
+            reloadOutcome = latestOutcome.compatible && !latestOutcome.blockingWarning && !this.persistenceUncertain && !deferred
               ? "applied"
               : "blocked";
             // Final accepted authority: the batch is merged and written back and
@@ -5181,7 +5416,7 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
             // a public save here would queue behind the reload awaiting it,
             // and publishing before cleanup would stale freshly rendered UI.
             // Closed views keep their prior lazy-reconciliation behavior.
-            if (!this.isDataReadOnly() && this.app.workspace.getLeavesOfType(VIEW_TYPE)
+            if (!deferred && !this.isDataReadOnly() && this.app.workspace.getLeavesOfType(VIEW_TYPE)
               .some((leaf) => leaf.view instanceof EntVaultCommandCenterView)) {
               await this.reconcileRecords(this.getRecords(), true);
             }
@@ -5191,7 +5426,8 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
             await this.refreshViews(false, true);
           } catch (error) {
             console.error("Knowledge Base Command Center reloaded synced data but could not refresh its views", error);
-            new Notice("Synced knowledge-base data was reloaded, but the view could not refresh. Reopen the command center to update it.", 8000);
+            // A newer file arrived during the clean-up: its own reload follows.
+            if (!(error instanceof ExternalSettingsSupersededError)) new Notice("Synced knowledge-base data was reloaded, but the view could not refresh. Reopen the command center to update it.", 8000);
           } finally {
             this.externalReloadBusy = true;
           }
@@ -11867,7 +12103,14 @@ export default class EntVaultCommandCenterPlugin extends Plugin {
   }
 
   private async handleRename(oldPath: string, newPath: string, folderRename = false): Promise<void> {
+    const deferredBefore = this.deferredReloadCount;
+    const refusedBefore = this.unreadRefusalCount;
     for (;;) {
+      // The file keeps changing: keep the rename in the journal for a later try.
+      if (this.deferredReloadCount !== deferredBefore || this.unreadRefusalCount - refusedBefore >= UNREAD_PRIMARY_LIMIT) {
+        new Notice("The plugin's data file keeps changing, so a renamed note's path is not updated yet. It will be updated at the next rename or restart.", 12000);
+        throw new VaultRenameReplayWaiting();
+      }
       // Wait outside the shared logical-operation slot. A Sync callback that
       // starts while a rename transaction is active is deliberately queued
       // behind that transaction; awaiting it from inside the slot would make

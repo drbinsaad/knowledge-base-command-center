@@ -24,7 +24,9 @@ const budgets = [
   // Final Node 22 build: 1,301,829 raw / 344,174 gzip, an increase of
   // 51,836 raw / 14,552 gzip over 0.26.1, with no added runtime dependencies.
   // Preserve the reviewed guards; allow 1,171 raw / 826 gzip bytes headroom.
-  { file: "main.js", raw: 1_320_000, gzip: 355_000 },
+  // T51 and T53 (check for an unread data.json before saving) add raw size
+  // with no added runtime dependency; owner approved 1,330,000 on 22 Dec 2026.
+  { file: "main.js", raw: 1_330_000, gzip: 355_000 },
   // Touch-sized membership choices/actions and tablet wrapping add ~1.6 kB raw.
   // Compact disclosures, attachment rows and resizing add ~6 kB raw / 1 kB
   // gzip over 0.25.1 (162,088 / 22,375), including safe touch/focus states.

@@ -2335,15 +2335,15 @@ test("a real SettingsTab compensation behind Sync completes without a logical-ba
     Promise.all([settingsSave, reload]),
     "SettingsTab rollback delegated to Sync reload",
   );
-  assert.equal(settingsResult, false);
+  assert.equal(settingsResult, true, "the confirmed setting stays saved");
   assert.equal(reloadResult, undefined);
-  assert.equal(plugin.data.settings.workspaceSubtitle, migrateData(null).settings.workspaceSubtitle);
+  assert.equal(plugin.data.settings.workspaceSubtitle, "Overlapping settings edit");
   assert.equal(
     disk.bases.find((entry) => entry.id === disk.activeBaseId)?.data.settings.workspaceSubtitle,
-    migrateData(null).settings.workspaceSubtitle,
-    "the reload worker publishes the restored setting after the rejected adapter write",
+    "Overlapping settings edit",
+    "the reload worker keeps the confirmed setting",
   );
-  assert.equal(writes, 2, "one rejected setting write is followed by one authoritative Sync writeback");
+  assert.equal(writes, 2, "one setting write is followed by one authoritative Sync writeback");
   assert.equal(plugin.isDataReadOnly(), false);
 });
 
@@ -4386,18 +4386,18 @@ test("external Sync rescues a concurrent payload before a rejected local write i
   const pendingReload = plugin.onExternalSettingsChange();
   releaseSave.resolve();
 
-  await assert.rejects(pendingMutation, /Sync while this edit was saving|synced copy is being reloaded/i);
+  await pendingMutation;
   await pendingReload;
 
-  assert.deepEqual(plugin.data.pinnedPaths, [], "the overlapping local edit is rolled back instead of silently winning");
-  assert.deepEqual(plugin.data.nextStudyPaths, [], "the causal rollback deterministically supersedes the rejected local attempt");
+  assert.deepEqual(plugin.data.pinnedPaths, ["Local.md"], "the confirmed local edit is kept");
+  assert.deepEqual(plugin.data.nextStudyPaths, [], "the newer local version of the base stays live");
   const persistedBase = disk.bases.find((entry) => entry.id === disk.activeBaseId);
-  assert.deepEqual(persistedBase?.data.pinnedPaths, []);
+  assert.deepEqual(persistedBase?.data.pinnedPaths, ["Local.md"]);
   assert.deepEqual(persistedBase?.data.nextStudyPaths, []);
   assert.ok(rescueContents.some((content) => content.includes("Remote.md")), "the unrelated remote envelope is rescued before adoption");
-  assert.ok((persistedBase?.semanticRevision ?? 0) > incomingBase.semanticRevision);
+  assert.ok((persistedBase?.semanticRevision ?? 0) >= incomingBase.semanticRevision);
   assert.equal(plugin.dataCompatibilityWarning, "");
-  assert.equal(saveCalls, 2, "one stale local write is followed by one authoritative merged writeback");
+  assert.equal(saveCalls, 2, "one local write is followed by one authoritative merged writeback");
 });
 
 test("external Sync discards rejected direct and queued saves by merging from the committed baseline", async () => {
@@ -4457,18 +4457,22 @@ test("external Sync discards rejected direct and queued saves by merging from th
   const localResults = await Promise.allSettled([firstLocalSave, secondLocalSave]);
   await pendingReload;
 
-  assert.equal(localResults.every((result) => result.status === "rejected"), true);
-  assert.equal(plugin.data.selectedPath, "Local-route.md", "the device-local route survives the rejected semantic saves");
-  assert.deepEqual(plugin.data.pinnedPaths, [], "the rejected direct pin save is not treated as committed state");
+  assert.deepEqual(
+    localResults.map((result) => result.status),
+    ["fulfilled", "rejected"],
+    "the confirmed first save stays saved; the queued save behind the Sync update is still refused",
+  );
+  assert.equal(plugin.data.selectedPath, "Local-route.md", "the device-local route survives the Sync update");
+  assert.deepEqual(plugin.data.pinnedPaths, ["Local-A.md"], "the confirmed direct pin save is committed state");
   assert.deepEqual(plugin.data.directIndexPaths, [], "the rejected queued direct-path save is not treated as committed state");
-  assert.deepEqual(plugin.data.nextStudyPaths, [], "the compensating rollback causally supersedes the rejected write");
+  assert.deepEqual(plugin.data.nextStudyPaths, [], "the newer local version of the base stays live");
   const persistedBase = disk.bases.find((entry) => entry.id === disk.activeBaseId);
   assert.equal(persistedBase?.data.selectedPath, "");
-  assert.deepEqual(persistedBase?.data.pinnedPaths, []);
+  assert.deepEqual(persistedBase?.data.pinnedPaths, ["Local-A.md"]);
   assert.deepEqual(persistedBase?.data.directIndexPaths, []);
   assert.deepEqual(persistedBase?.data.nextStudyPaths, []);
-  assert.ok(rescueContents.some((content) => content.includes("Remote.md")), "the unrelated remote envelope is rescued before rollback adoption");
-  assert.ok((persistedBase?.semanticRevision ?? 0) > incomingBase.semanticRevision);
+  assert.ok(rescueContents.some((content) => content.includes("Remote.md")), "the other version of the base is rescued before adoption");
+  assert.ok((persistedBase?.semanticRevision ?? 0) >= incomingBase.semanticRevision);
   assert.equal(saveCalls, 2, "the queued stale save aborts before the adapter and one authoritative writeback follows");
   assert.equal(plugin.dataCompatibilityWarning, "");
 });
@@ -4796,6 +4800,12 @@ test("external Sync restores a captured future-version file overwritten by an in
     }
     disk = structuredClone(value) as typeof disk;
   };
+  const rescueContents: string[] = [];
+  const originalCreate = app.vault.create;
+  app.vault.create = async (path: string, content?: string): Promise<TFile> => {
+    rescueContents.push(content ?? "");
+    return originalCreate(path);
+  };
   await plugin.loadPluginData(false);
 
   const pendingMutation = plugin.mutate("Interrupted local edit", () => {
@@ -4812,12 +4822,16 @@ test("external Sync restores a captured future-version file overwritten by an in
 
   const pendingReload = plugin.onExternalSettingsChange();
   releaseSave.resolve();
-  await assert.rejects(pendingMutation, /Sync while this edit was saving/i);
+  await pendingMutation;
   await pendingReload;
 
   assert.equal(disk.version, STORE_VERSION + 1);
   assert.deepEqual(disk.bases[0]?.data.nextStudyPaths, ["FUTURE.md"]);
-  assert.deepEqual(plugin.data.pinnedPaths, []);
+  assert.deepEqual(plugin.data.pinnedPaths, ["Local.md"], "the confirmed local edit stays visible");
+  assert.ok(
+    rescueContents.some((content) => content.includes("Local.md")),
+    "the confirmed local edit has a recovery copy before the newer file replaces it",
+  );
   assert.match(plugin.dataCompatibilityWarning, /newer than this build/i);
   assert.equal(saveCalls, 2, "the stale local write is followed by exact restoration of the future payload");
 });
@@ -5230,9 +5244,9 @@ test("a vault rename retries after repeated Sync callbacks and rewrites every ba
   assert.equal(remoteWasPreserved(finalActive?.data.nextStudyPaths, "Remote active.md"), true);
   assert.equal(remoteWasPreserved(finalInactive?.data.pinnedPaths, "Remote inactive.md"), true);
   assert.equal(remoteWasPreserved(finalArchived?.data.nextStudyPaths, "Remote archived.md"), true);
-  assert.ok((finalActive?.semanticRevision ?? 0) > incomingActive.semanticRevision);
-  assert.ok((finalInactive?.semanticRevision ?? 0) > incomingInactive.semanticRevision);
-  assert.ok((finalArchived?.semanticRevision ?? 0) > incomingArchived.semanticRevision);
+  assert.ok((finalActive?.semanticRevision ?? 0) >= incomingActive.semanticRevision);
+  assert.ok((finalInactive?.semanticRevision ?? 0) >= incomingInactive.semanticRevision);
+  assert.ok((finalArchived?.semanticRevision ?? 0) >= incomingArchived.semanticRevision);
   assert.equal(finalArchived?.archivedAt, future + 21);
   assert.deepEqual(disk, {
     ...disk,
@@ -15884,7 +15898,7 @@ test("a callback arriving during a captured-file restore is swallowed and draine
 
   const pendingReload = plugin.onExternalSettingsChange();
   releaseLocalSave.resolve();
-  await assert.rejects(pendingMutation, /Sync while this edit was saving/i);
+  await pendingMutation;
   await pendingReload;
 
   assert.deepEqual(
@@ -15907,7 +15921,8 @@ test("a callback arriving during a captured-file restore is swallowed and draine
     plugin.getKnowledgeBases(true).find((entry) => entry.id === "base-secondary")?.data.nextStudyPaths,
     ["Recovered.md"],
   );
-  assert.deepEqual(plugin.data.pinnedPaths, [], "the rejected local edit stays rolled back");
+  assert.deepEqual(plugin.data.pinnedPaths, ["Local.md"], "the confirmed local edit is kept");
+  assert.deepEqual(disk.bases.find((entry) => entry.id === "base-default")?.data.pinnedPaths, ["Local.md"]);
 });
 
 test("a batch whose overwritten last capture is incompatible rescues the accumulated state before restoring the file", async () => {
@@ -15964,7 +15979,7 @@ test("a batch whose overwritten last capture is incompatible rescues the accumul
   const firstReload = plugin.onExternalSettingsChange();
   const secondReload = plugin.onExternalSettingsChange();
   releaseLocalSave.resolve();
-  await assert.rejects(pendingMutation, /Sync while this edit was saving/i);
+  await pendingMutation;
   await Promise.all([firstReload, secondReload]);
 
   assert.deepEqual(events, ["write", "rescue", "write"], "the accumulated rescue is durable before the capture is restored");
