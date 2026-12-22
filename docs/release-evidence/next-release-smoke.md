@@ -1,6 +1,22 @@
-# 0.28.1 device and Sync smoke record
+# 0.28.2 device and Sync smoke record
 
-Active candidate: 0.28.1 Phone layout, saving, right-to-left paths and wording. Physical iPhone/iPad, a folding phone, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**. Publication depends on a [maintainer-authorized waiver for 0.28.1 only](0.28.1-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+Active candidate: 0.28.2 Saving when a Sync update arrives. Physical iPhone/iPad, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**. Publication depends on a [maintainer-authorized waiver for 0.28.2 only](0.28.2-iphone.md). This is not a physical-device Pass. No historical approval is reused.
+
+| Flow | Pass criteria | Physical result |
+| --- | --- | --- |
+| Different bases, two devices | Edits made at the same time are on both devices after Sync settles and after restart. | Unexecuted |
+| Same base, two devices | Both devices settle on one version; the other is in a private conflict backup, with a message. | Unexecuted |
+| Offline, then reconnect | No edit disappears without a message or a private backup; a refused edit can be made again. | Unexecuted |
+| Close after an edit | The edit is there after reopening, or a message or private backup explains it. | Unexecuted |
+| Ordinary saves | No refusal, extra copy or new message. | Unexecuted |
+| Native input | The new messages are usable with VoiceOver, large text and right-to-left text. | Unexecuted |
+| Update news | 0.28.1 upgrade displays 0.28.2 highlights once with its exact release link. | Unexecuted |
+
+The automated gates and the macOS desktop-app checks use synthetic data and a scripted second device; they do not execute these physical rows.
+
+## Historical 0.28.1 device and Sync smoke record
+
+Historical candidate: 0.28.1 Phone layout, saving, right-to-left paths and wording. Physical iPhone/iPad, a folding phone, native touch/keyboard, VoiceOver and controlled two-device Sync are **Unverified — Unexecuted**, under the [maintainer-authorized waiver for 0.28.1 only](0.28.1-iphone.md). This is not a physical-device Pass. No historical approval is reused.
 
 | Flow | Pass criteria | Physical result |
 | --- | --- | --- |

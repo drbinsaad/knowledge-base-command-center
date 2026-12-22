@@ -1773,21 +1773,21 @@ for (const scenario of [
 
 for (const mobile of [false, true]) {
   const viewport = mobile ? "mobile" : "desktop";
-  test(`production 0.28.1 update announcement ${viewport}: readable news and reachable actions`, async ({ page }, testInfo) => {
+  test(`production 0.28.2 update announcement ${viewport}: readable news and reachable actions`, async ({ page }, testInfo) => {
     await openView(page, { mobile, count: 8 });
     await openModal(page, "whats-new");
-    const dialog = page.getByRole("dialog", { name: "What’s new in Knowledge Base Command Center 0.28.1", exact: true });
-    await expect(dialog).toHaveAccessibleDescription("Phone layout fixes across KBCC windows, and a save that fails is now noticed.");
-    const body = dialog.getByRole("region", { name: "Version 0.28.1 highlights", exact: true });
+    const dialog = page.getByRole("dialog", { name: "What’s new in Knowledge Base Command Center 0.28.2", exact: true });
+    await expect(dialog).toHaveAccessibleDescription("Safer saving when a Sync update arrives at the same moment.");
+    const body = dialog.getByRole("region", { name: "Version 0.28.2 highlights", exact: true });
     await expect(body.getByRole("listitem")).toHaveCount(4);
-    await expect(body).toContainText("footers no longer cover fields");
-    await expect(body).toContainText("undone on screen");
-    await expect(body).toContainText("Arabic and English folder names");
-    await expect(body).toContainText("close X is dimmed");
-    const link = dialog.getByRole("link", { name: "Read the complete 0.28.1 release notes on GitHub (opens in your browser)", exact: true });
+    await expect(body).toContainText("is no longer undone");
+    await expect(body).toContainText("does not save over it");
+    await expect(body).toContainText("private conflict backup");
+    await expect(body).toContainText("newer KBCC version");
+    const link = dialog.getByRole("link", { name: "Read the complete 0.28.2 release notes on GitHub (opens in your browser)", exact: true });
     const continueButton = dialog.getByRole("button", { name: "Continue", exact: true });
     await expect(link).toHaveText("Read complete release notes");
-    await expect(link).toHaveAttribute("href", "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.1");
+    await expect(link).toHaveAttribute("href", "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.2");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
     for (const action of [link, continueButton]) {
@@ -1795,11 +1795,11 @@ for (const mobile of [false, true]) {
       expect(await action.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     }
     expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
-    await captureEvidence(page, `whats-new-0.28.1-${viewport}`);
+    await captureEvidence(page, `whats-new-0.28.2-${viewport}`);
     await body.getByRole("listitem").last().scrollIntoViewIfNeeded();
     await expect(body.getByRole("listitem").last()).toBeInViewport({ ratio: 1 });
     await expect(continueButton).toBeInViewport();
-    await captureEvidence(page, `whats-new-0.28.1-${viewport}-last-highlight`);
+    await captureEvidence(page, `whats-new-0.28.2-${viewport}-last-highlight`);
     await link.focus();
     await page.keyboard.press(testInfo.project.name === "webkit" ? "Alt+Tab" : "Tab");
     await expect(continueButton).toBeFocused();
