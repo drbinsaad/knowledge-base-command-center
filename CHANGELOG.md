@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Sync and saving
+
+- A save that was confirmed on disk is no longer undone when a Sync update arrives as it finishes. This closes the known limit named in 0.28.1.
+- Before saving, KBCC checks whether another device changed its data file and the change is not read yet. If so, it does not save over it: it reads the change first and asks you to make your edit again.
+- If the change arrives just as KBCC writes, KBCC keeps a copy of it and merges it with your edit. If both changed the same knowledge base, one version is kept, the other is saved as a private conflict backup, and a message says so.
+- A data file from a newer KBCC version is put back if a save replaced it, and organization becomes read-only. If the file cannot be checked at that moment, a message says so and KBCC tries again at the next Sync update. Known limit: if Obsidian closes before the file is put back, only a private copy remains and KBCC starts with the older data.
+- Known limit: a change written by a program outside Obsidian's own file queue, or one KBCC could not read at the moment of saving, can still be replaced without a message.
+- These checks run in automated tests with a simulated vault. They were not run in the Obsidian app, on a physical iPhone or iPad, or with two-device Sync.
+
 ## 0.28.1
 
 ### Phone and narrow-window layout
