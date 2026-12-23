@@ -10,6 +10,14 @@ Library covers load only from images already in your vault. Online cover loading
 - A vault with one or more Markdown notes.
 - A complete vault backup before importing recovery data or upgrading the old single-base format across several synced devices.
 
+| Surface | Status |
+| --- | --- |
+| Obsidian | 1.13.0 or newer |
+| Desktop | Uses Obsidian-compatible APIs; no Electron- or Node-only runtime dependency |
+| iPhone and iPad | Mobile layouts, touch menus and record grips are implemented; each release's [device record](release-evidence/) states what was and was not executed |
+| Android | The manifest is mobile-compatible, but this repository does not currently document a complete physical-Android test pass |
+| Network | No automatic network requests, analytics, telemetry, accounts, advertising, or payments |
+
 The visible product name is **Knowledge Base Command Center**. Its stable plugin ID remains <code>ent-vault-command-center</code> so existing installations retain the same plugin folder and <code>data.json</code>.
 
 ## Install
@@ -57,7 +65,7 @@ Expand **Customize labels, folders, and templates** only when you want to change
 
 Most choices can be changed later in **Settings → Community plugins → Knowledge Base Command Center**. Settings change the plugin view; they do not move existing notes.
 
-For the first session, try this short loop: add one existing note, find it with search, select it to inspect its details, then use **Organize** to review another placement. Entry totals distinguish actual linked notes from placeholders awaiting a note. Keep advanced mappings and template customization for when you need them.
+For the first session, try this short loop: add one existing note, find it with search, select it to inspect its details, then use **Organize** to review another placement. Entry totals distinguish actual linked notes from placeholders awaiting a note. Keep advanced mappings and template customization for when you need them. Once your first organization is in place, export a same-vault recovery for each knowledge base and keep it private; see [Back up](PORTABILITY_AND_RECOVERY.md#back-up).
 
 The settings page keeps **Index membership**, **Note storage and creation**, and **Portable blueprint and link progress** in separate groups. A linked folder is membership authority; an Inbox, default creation, template, attachment, export, or Library creation folder is a location/workflow choice only.
 
@@ -69,12 +77,25 @@ The settings page keeps **Index membership**, **Note storage and creation**, and
 
 The profile is fixed after a knowledge base is created. Create or duplicate another base to use a different profile.
 
+| | Generic knowledge base | ENT clinical preset |
+| --- | --- | --- |
+| Best for | Research, study, projects, courses, and other Markdown knowledge bases | The original protected ENT study workflow |
+| Index membership | Direct note memberships plus folders you explicitly link; creation and storage folders never enroll notes | Canonical clinical source scope is protected |
+| Libraries | User-defined | User-defined plus protected Procedures, Medications, and Syndromes |
+| File-changing workflows | Explicit note creation, Quick append, and Attach file | The same, plus two separately disclosed, confirmation-gated canonical workflows |
+| Clinical approval | Not applicable | The plugin never grants clinical review approval and respects <code>ai_lock: true</code> |
+
 ## Understand the structure
 
-- A **knowledge base** is an independent Command Center profile with its own scope, Libraries, labels, collections, templates, queues, history, and settings.
-- The **Knowledge Index** is its default primary section.
-- A **Library** is another primary category inside that base, with headings and nested subheadings. One branch can hold up to five levels, counting the heading as level 1.
-- A **Collection** is a reusable personal list that can contain records from the Index or any Library.
+![Diagram: an unchanged vault of Markdown notes on the left, and the plugin’s own data on the right holding the index, nested collections, libraries and queues](assets/how-it-works.svg)
+
+_Diagram, not a screenshot. It shows organizing only._
+
+| Concept | What it is | Membership |
+| --- | --- | --- |
+| **Knowledge base** | An independent Command Center profile. It is not an Obsidian `.base` file or a saved Workspace layout. It has its own scope, Libraries, labels, Collections, templates, queues, history and settings. | The same Markdown note can be organized independently in more than one knowledge base. |
+| **Library** | A top-level category inside one knowledge base, with its own icon, headings, subheadings, order, and unplaced section. One branch holds up to five levels, counting the heading as level 1. The Knowledge Index is the default primary section. | A subject has one primary Index/Library section per knowledge base. |
+| **Collection** | A reusable personal list that can span the Index and Libraries, with optional headings and nested subheadings. | A subject can belong to several Collections without being duplicated, moved, or reclassified. |
 
 A single Markdown note can be organized in several knowledge bases. Within one knowledge base, a subject has one primary Index/Library classification but can belong to several Collections.
 
@@ -147,7 +168,7 @@ The Organizer bulk-organizes existing notes only. It does not bulk-create Markdo
 Quick entry opens one focused hub for the active knowledge base. It can switch bases, create a No note subject, create Index/Collection/Library headings or subheadings, create an empty or template-based note, and add the current or an existing note.
 
 - **Desktop ribbon:** choose the lightning-bolt **Open quick entry** action. On mobile, Obsidian places ribbon actions in the **Open** menu.
-- **Inside the Command Center:** use **Add** for the common capture actions; open the complete **Quick entry…** hub from the Command palette.
+- **Inside the Command Center:** use **Add** for the common capture actions; open the complete **Quick entry…** hub from **Details → Command center actions**, or from the Command palette.
 - **Keyboard:** open **Settings → Hotkeys**, search for `Quick entry`, and assign only the combinations you want. The plugin installs no default hotkeys.
 - **iPhone or iPad toolbar:** open **Settings → Mobile → Manage toolbar options**, scroll to the bottom, choose **Add global command**, then search for and select **Quick entry…**, a focused Quick Entry or Quick Append command, or an **Open Library: _Library name_** command. An Open Library command can also be assigned as Obsidian's Quick Action.
 - **Apple Shortcuts:** use **Open URLs** with one exact action-only URL:
