@@ -50,7 +50,7 @@ test("Smart Queues and Resolve next retain a deleted linked note as an unresolve
   const queues = view.smartQueues();
   assert.equal(queues[0]?.id, "imported-placeholders");
   assert.deepEqual(queues[0]?.records.map((item) => item.path), [placeholderPath]);
-  assert.match(queues[0]?.description ?? "", /1 has exact local title or ID candidates/u);
+  assert.match(queues[0]?.description ?? "", /1 has an exact local title or ID candidate/u);
   assert.match(queues[0]?.description ?? "", /never links automatically/u);
   assert.deepEqual(data.portableIndex.resolvedPathBySubjectId, { "subject-one": placeholderPath });
   view.startResolveNextPlaceholder();

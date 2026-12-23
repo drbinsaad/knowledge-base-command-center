@@ -208,7 +208,7 @@ export class EntHierarchyBasesView extends BasesView {
     this.containerEl.setAttribute("aria-busy", "true");
     this.statusEl = this.containerEl.createDiv({
       cls: "ent-cc-base-status",
-      text: this.totalEntries === 0 ? "No entries to show." : `Preparing ${String(this.totalEntries)} entries…`,
+      text: this.totalEntries === 0 ? "No entries to show." : `Preparing ${String(this.totalEntries)} ${this.totalEntries === 1 ? "entry" : "entries"}…`,
       attr: { role: "status", "aria-atomic": "true", "aria-live": "polite" },
     });
     this.groupsEl = this.containerEl.createDiv({
@@ -392,7 +392,7 @@ export class EntHierarchyBasesView extends BasesView {
       this.pageCursors.push({ entryIndex, groupIndex, offset });
     }
     const firstShown = pageStart.offset + 1;
-    this.statusEl?.setText(`Showing ${String(firstShown)}–${String(offset)} of ${String(this.totalEntries)} entries.`);
+    this.statusEl?.setText(`Showing ${String(firstShown)}–${String(offset)} of ${String(this.totalEntries)} ${this.totalEntries === 1 ? "entry" : "entries"}.`);
     this.renderPageControls(generation, controlsGeneration, pageIndex, hasNextPage);
     if (moveFocus) firstRow?.focus({ preventScroll: true });
   }
@@ -452,7 +452,7 @@ export class EntHierarchyBasesView extends BasesView {
       heading.createSpan({
         text: String(group.entries.length),
         cls: "ent-cc-base-count",
-        attr: { "aria-label": `${String(group.entries.length)} entries` },
+        attr: { "aria-label": `${String(group.entries.length)} ${group.entries.length === 1 ? "entry" : "entries"}` },
       });
     }
     return section.createDiv({ cls: "ent-cc-base-records", attr: { role: "list" } });

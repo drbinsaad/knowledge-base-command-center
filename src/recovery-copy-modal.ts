@@ -7,6 +7,7 @@
  * Pages: list -> preview -> name -> confirm -> done. Status text never
  * contains a vault or device path; only file names are shown.
  */
+import { countLabel } from "./note-organizer-surfaces";
 import { FuzzySuggestModal, Modal, type App, type TFile } from "obsidian";
 import { normalizedNameKey } from "./model";
 import {
@@ -401,14 +402,14 @@ export class RecoveryCopyModal extends Modal {
     return [
       presetLabel(base.preset),
       base.archived ? "archived" : "active",
-      `${c.collections} collections`,
+      countLabel(c.collections, "collection"),
       `${c.pinned} pinned`,
-      `${c.savedViews} saved views`,
-      `${c.indexedNotes} indexed notes`,
-      `${c.linkedFolders} linked folders`,
-      `${c.libraries} libraries`,
-      `${c.namedSnapshots} named snapshots`,
-      `${c.undoSteps} Undo and ${c.redoSteps} Redo steps (not restored)`,
+      countLabel(c.savedViews, "saved view"),
+      countLabel(c.indexedNotes, "indexed note"),
+      countLabel(c.linkedFolders, "linked folder"),
+      countLabel(c.libraries, "library", "libraries"),
+      countLabel(c.namedSnapshots, "named snapshot"),
+      `${c.undoSteps} Undo and ${countLabel(c.redoSteps, "Redo step")} (not restored)`,
     ].join(" · ");
   }
 

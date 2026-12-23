@@ -177,7 +177,7 @@ export class LegacyIndexReviewModal extends Modal {
     if (this.plan.candidates.length > this.plan.preserveCapacity) {
       this.contentEl.createDiv({
         cls: "ent-cc-legacy-review-capacity",
-        text: `This knowledge base can preserve at most ${this.plan.preserveCapacity.toLocaleString()} more direct members. Nothing is preselected. Filter and select a smaller set, or choose Keep linked to preserve dynamic membership.`,
+        text: `This knowledge base can preserve at most ${countLabel(this.plan.preserveCapacity, "more direct member")}. Nothing is preselected. Filter and select a smaller set, or choose Keep linked to preserve dynamic membership.`,
         attr: { role: "alert" },
       });
     }

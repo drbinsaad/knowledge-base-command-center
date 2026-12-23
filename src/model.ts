@@ -7001,7 +7001,7 @@ export function assertPersonalBackupMatchesVault(
   const existingPathCount = paths.reduce((count, path) => count + (pathExists(path) ? 1 : 0), 0);
   const requiredPathCount = Math.ceil(paths.length / 2);
   if (existingPathCount < requiredPathCount) {
-    throw new Error(`This identity-less legacy recovery matches ${existingPathCount} of ${paths.length} unique referenced paths in the current vault. At least ${requiredPathCount} (50%) must exist before restoration, so it cannot be restored here.`);
+    throw new Error(`This identity-less legacy recovery matches ${existingPathCount} of ${paths.length} unique referenced path${paths.length === 1 ? "" : "s"} in the current vault. At least ${requiredPathCount} (50%) must exist before restoration, so it cannot be restored here.`);
   }
   if (!allowCrossBaseRecovery) {
     throw new Error("This v1–v6 recovery has no knowledge-base identity or preset. A separate base-unverified restore confirmation is required.");
