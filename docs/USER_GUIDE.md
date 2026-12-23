@@ -17,6 +17,8 @@ The section tabs scroll horizontally without a bulky scrollbar on every device. 
 
 iPhone and iPad use the compact, single-column workspace at every width, including iPad landscape and Split View. The header shows the base switcher, **Add**, and **Details**. Open Details for the overview, statistics, Organize, and secondary actions. While browsing, section tabs and **Search/Filters** stay pinned and the overview and result statistics scroll away, leaving room for the notes. Filters opens a bounded panel below the toolbar; scroll inside it for additional controls or press Escape to close it with a keyboard. Focusing search hides secondary controls to leave more room for the software keyboard. The desktop layout is unchanged. This describes the implemented layout, not completed physical-device verification.
 
+Compact mode as a whole follows the actual Obsidian leaf width below 1050 px on desktop, including stacked tabs, side-by-side splits, and pop-out windows. Compact views use 44 px touch targets. Creation and Library forms reconcile Obsidian's native keyboard inset with the visual viewport so the action footer stays reachable while the software keyboard is open. This is implemented behavior, not physical-device verified.
+
 ## Knowledge Index
 
 The Index of a new Generic base starts with no folder-authoritative membership. A note joins when you explicitly add that note or when you explicitly link a folder whose rule supplies eligible descendants. The default new-note folder controls storage only and never enrolls a note by itself.
@@ -92,7 +94,7 @@ The full Organizer's **Notes** step mirrors the vault's folder hierarchy and sel
 
 The same snapshot behavior is used by Obsidian's public File Explorer context menus. Right-click one Markdown note for **Organize in command center…** and **Show where this note is organized**; right-click a supported multi-selection or folder for the corresponding current-note-count action. The editor context menu offers the single-note actions for its Markdown file.
 
-The **Organize** header button is also a progressive drop target for compatible Obsidian drag sources that expose bounded `text/plain` or `text/uri-list` vault paths. Every candidate must resolve to a current eligible Markdown note. Operating-system files, absolute paths, unsafe URLs, missing paths, restricted paths, and non-Markdown files do not enter the review. A vault-qualified `obsidian://open` URI is rejected even when it names the current vault because the drop surface cannot authenticate that vault name; use an unqualified vault-relative path instead. Because drag payloads differ by platform and theme, the File Explorer context menu and the Organizer's own vault tree are the supported fallback.
+The **Organize** header button is also a progressive drop target for compatible Obsidian drag sources that expose bounded `text/plain` or `text/uri-list` vault paths. Every candidate must resolve to a current eligible Markdown note. If any one parsed path does not, the whole drop is refused and nothing opens. The drop never reads a dropped note body. Operating-system files, absolute paths, unsafe URLs, missing paths, restricted paths, and non-Markdown files do not enter the review. A vault-qualified `obsidian://open` URI is rejected even when it names the current vault because the drop surface cannot authenticate that vault name; use an unqualified vault-relative path instead. Because drag payloads differ by platform and theme, the File Explorer context menu and the Organizer's own vault tree are the supported fallback.
 
 ### Choose destinations and overrides
 
@@ -168,6 +170,12 @@ Open **Taxonomy health center** from the Command palette or **Manage Index… �
 - unresolved portable placeholders whose title or configured ID may match a local note.
 
 The report never rewrites Markdown or links identities automatically. Ambiguous findings are report-only. A deterministic invalid visual or portable parent can be cleared only after reviewing an exact preview; that repair changes plugin-owned organization in one transaction and can be reversed with **Undo**. Empty headings are preserved because they may be intentional scaffolding. Historical load-repair counts are not persisted in the current data format, so the center does not invent them.
+
+## Large vaults
+
+The index is built once and then maintained incrementally. Editing an indexed note rebuilds that note's record and places it back in the existing order, instead of re-reading every Markdown file in the vault. Renames deliberately keep the full path, because a rename reprojects every stored path.
+
+**Manage index** builds only the list its active tab displays and reuses it between keystrokes, so searching filters an existing snapshot rather than enumerating the vault per character. Bulk membership changes and Library adoption resolve records and portable subjects through per-base maps, and startup copies the knowledge-base store once.
 
 ## Libraries
 
@@ -324,7 +332,7 @@ Notes created through the primary action join only the destination explicitly ch
 
 ## Quick entry and shortcuts
 
-Open Quick entry from the lightning-bolt desktop ribbon action or the **Quick entry…** command. The Command Center header uses **Add** for capture and **Organize** for existing-note placement; **Arrange** (or **Edit** in Collections) and **Undo** sit beside them on desktop, and the remaining layout and management controls are under **Details**. On mobile, Obsidian places ribbon actions in its **Open** menu. The Quick entry hub shows the active knowledge base and offers:
+Open Quick entry from the lightning-bolt desktop ribbon action or the **Quick entry…** command. The Command Center header uses **Add** for capture and **Organize** for existing-note placement; **Arrange** (or **Edit** in Collections) and **Undo** sit beside them on desktop, and the remaining layout and management controls are under **Details**. On mobile, Obsidian places ribbon actions in its **Open** menu. Inside the Command Center, the full hub is also under **Details → Command center actions → Quick entry…**. The Quick entry hub shows the active knowledge base and offers:
 
 - switch knowledge base;
 - create a portable **No note** subject;
@@ -394,7 +402,7 @@ Use Quick append when a topic note needs a short follow-up item without opening 
 
 The first item creates one managed **Follow-up notes** block at the end of the note. A later item in the same category is appended below the existing category heading. Another category receives its own heading inside the same block. Open **Settings → Knowledge Base Command Center → Quick append → Categories** to rename, reorder, add, archive, or restore categories and to choose bullet/checkbox and optional-date behavior.
 
-Quick append refuses locked notes, ambiguous managed markers, malformed frontmatter, oversized notes, and stale undo. Its five-minute undo stores only positions and integrity fingerprints in memory; it never stores the note body in plugin data. Ordinary attachments remain controlled by Obsidian.
+Quick append refuses notes marked <code>ai_lock: true</code>, ambiguous managed markers, malformed frontmatter, oversized notes, and stale undo. Its five-minute undo stores only positions and integrity fingerprints in memory; it never stores the note body in plugin data. It uses Obsidian's atomic note-processing operation and preserves every byte outside the managed block. Ordinary attachments remain controlled by Obsidian.
 
 ## Attach files
 
@@ -411,6 +419,8 @@ Open the Markdown note that should hold the files, then run **Attach file to cur
 **Insert link** places all the links together, in the order you chose the files: at the editor cursor, under the configured marker or heading, or at the end of the note. **Storage** follows the knowledge base's attachment setting (Obsidian's own setting, a fixed folder, a folder beside the note, or a folder you choose each time).
 
 When you open Attach file from the Command Center instead of the note's editor, a cursor default starts at **At the end of the note**, because there is no cursor to use. If the note cannot take the links (for example, it has an unclosed code block), nothing is copied and the notice says why. If one file cannot be copied, the files before it are still copied and linked, and a notice tells you which file failed. Files after it are not copied. To see Word, PowerPoint, and other non-Obsidian files in the File explorer, turn on **Settings → Files and links → Detect all file extensions** in Obsidian.
+
+Attach file refuses immutable source notes, replaced note identities, malformed YAML, and notes marked <code>ai_lock: true</code>. It never relocates existing vault attachments and does not intercept ordinary paste or drag-and-drop. If a copy succeeds but link insertion fails, the new vault file is kept and its path is reported so you can link it by hand.
 
 ## Portable placeholders
 
@@ -473,6 +483,17 @@ Search reports the full match count but renders at most the strongest 300 rows. 
 
 Ordinary same-route metadata and background refreshes preserve expanded pages, selection, scroll position, and keyboard focus. Intentional navigation starts with the bounded first page. Entry counts distinguish linked Markdown notes from placeholders; they are not a claim that every outline entry has a note file. The optional compact density changes presentation in this view only.
 
+## Right-to-left and bidirectional text
+
+The plugin is built to work with right-to-left content and interface languages:
+
+- Dynamic record, Library, and heading names are rendered with `dir="auto"`, so Arabic and Latin text each display in their own readable direction.
+- Stylesheets use logical start/end spacing and `text-align: start` across the interface, so those rules mirror under a right-to-left interface language. This is not yet a complete conversion — some physical left/right rules remain.
+- Search folds Arabic and Persian variants; see [Text normalization](#text-normalization).
+- Portable imports reject text carrying bidirectional control characters, which could otherwise make one record visually impersonate another.
+
+A VoiceOver-with-Arabic pass across Quick entry, Quick append, taxonomy repair, portfolio transfer, and sync recovery is an explicit item on the [manual iPhone release checklist](manual-iphone-release-checklist.md). Treat right-to-left support as designed-for and partly verified, not as a completed device-tested claim.
+
 ## Obsidian Bases view
 
 This plugin also registers **Knowledge hierarchy** as a view for Obsidian `.base` files. This is a read-only presentation of the `.base` query result; it is separate from the independent plugin knowledge bases described elsewhere in this guide. Selecting it does not import a `.base`, change the active Command Center knowledge base, or write note properties.
@@ -488,6 +509,8 @@ Use the Bases view-options menu to configure:
 - **Show group counts** — on by default.
 
 The properties may point to supported note, file, or formula values. Native Bases filters, limits, user sorting, and **Group by** remain authoritative. The fallback group is used only when the `.base` view has no native Group by. The view keeps that user order, uses semantic group headings, prepares large fallback groups in short generation-safe slices, and replaces one bounded page at a time with **Previous** and **Next**. Narrow panes place status and priority on a second clipped line while keeping rows and pager buttons at least 44 pixels high. A data refresh or pop-out-window move cancels or transfers delayed work so a stale result cannot replace the current one.
+
+The stable view type is `ent-hierarchy`. Opening a row opens the Markdown file; it does not change frontmatter or plugin organization.
 
 ## Record details
 
@@ -615,4 +638,4 @@ The ENT preset adds proposal-promotion and advanced canonical-placement commands
 
 Ordinary Index, Library, Collection, queue, search, visual-arrangement, and Global Note Organizer actions do not edit source notes. The Organizer changes only reviewed KBCC memberships and placements; it does not create, move, rename, delete, or rewrite Markdown and does not create linked-folder rules. Explicit note creation is a separate workflow that writes one new file after confirmation.
 
-The ENT preset has two separately disclosed exceptions: proposal promotion and advanced canonical placement can move a selected note and update its structural frontmatter and top-level heading. They refuse <code>ai_lock: true</code>, preview the destination, and attempt rollback on failure. Review the destination and back up the vault before using them.
+The ENT preset has two separately disclosed exceptions. Proposal promotion moves the selected proposal and updates its frontmatter and top-level heading. Advanced canonical placement may move the selected canonical note and updates the same structural fields. They refuse <code>ai_lock: true</code>, preview the destination, and attempt rollback on failure. Review the destination and back up the vault before using them.

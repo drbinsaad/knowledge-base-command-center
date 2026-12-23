@@ -108,7 +108,7 @@ Creating or linking preserves the portable identity and its Index/Library placem
 
 ## Portable format compatibility
 
-Current builds write portable format version 7 with saved-view component format 2, preserving collection scopes (first written by 0.24.0). Workspace format 3 is unchanged. Releases 0.23.0 and 0.23.1 wrote portable format version 6 with Workspace format 3, adding Library display profiles and their stable-ID dependencies. Releases 0.13.0 through 0.22.0 wrote portable version 5. That format added nested Collection and Library subheadings—up to five levels in one branch, counting the top heading as level 1—to version 4’s stable Library definitions and selective Library IDs.
+Current builds write portable format version 7 with saved-view component format 2, preserving collection scopes (first written by 0.24.0). Workspace format 3 is unchanged. Releases 0.23.0 and 0.23.1 wrote portable format version 6 with Workspace format 3, adding Library display profiles and their stable-ID dependencies. Releases 0.13.0 through 0.22.0 wrote portable version 5. That format added nested Collection and Library subheadings—up to five levels in one branch, counting the top heading as level 1—to version 4’s stable Library definitions and selective Library IDs. Release 0.12.1 wrote portable version 4.
 
 Current builds read portable versions 1–7, saved-view component versions 1–2, and Workspace versions 1–3, so older flat packages still import. Legacy Procedures, Medications, and Syndromes catalogs migrate to reserved stable Library IDs. Non-topic identities in version 1 files are treated conservatively as Collection or study dependencies rather than authoritative complete Libraries. Imported content nested deeper than five levels keeps its records by merging them into the nearest allowed level.
 
@@ -149,7 +149,7 @@ On desktop, the single-base Export / import center’s notice says **Export star
 
 On iPhone and iPad, Export writes JSON into the configured Exports folder inside the vault (<code>Knowledge Base Command Center Exports/</code> by default; Settings → Exports folder) so it can sync or be shared through Files. Import uses an in-vault JSON picker and displays the selected vault path during review.
 
-Single-base import and export enforce a 10 MB ceiling plus per-list and aggregate-reference limits. A portfolio is limited to 50 bases and 32 MB total, and also enforces strict aggregate subject, structure, and reference budgets across its already-bounded packages. Export validates the exact serialized JSON before saving, so the plugin does not intentionally create a package its own importer refuses to read.
+Single-base import and export enforce a 10 MB ceiling plus per-list and aggregate-reference limits. A portfolio is limited to 50 bases and 32 MB total, and also enforces strict aggregate subject, structure, and reference budgets across its already-bounded packages. Export validates the exact serialized JSON before saving, so the plugin does not intentionally create a package its own importer refuses to read. Portable imports also reject text carrying bidirectional control characters, because they could make one record visually impersonate another.
 
 ## Same-vault recovery
 
@@ -203,6 +203,8 @@ Recovery exported from a provisional identity that later lost first-upgrade conv
 One base's recovery does not contain sibling or archived bases.
 
 Before a primary plugin-data write, the adjacent <code>data.json.bak</code> is refreshed with known-good previous committed authority. If that prerequisite write or its Sync-generation fence fails, no primary or compensating write is attempted and the unchanged operation remains safe to retry after the underlying issue is fixed. After the primary commits, advancing the backup to the new authority is best effort: a post-commit backup failure does not reject the committed edit and can leave <code>data.json.bak</code> temporarily one commit behind. A failed candidate is never promoted as backup authority. This rotating recovery aid is not a substitute for a complete vault backup or same-vault recovery.
+
+If <code>data.json</code> is damaged and cannot be read, the plugin does not treat it as missing. At start-up it restores its automatic backup from the same device or, when there is no usable backup, stays read-only with a message. The damaged file is first kept as a dated copy, and that copy is never overwritten. If the copy cannot be made, nothing is restored and the plugin stays read-only.
 
 ### Restore
 

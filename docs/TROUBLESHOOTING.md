@@ -193,6 +193,10 @@ KBCC started with an empty organization. If an earlier same-device backup (<code
 
 The same applies to the notice that says your automatic backup differs from <code>data.json</code> and was kept: review that copy with **Review kept copies…**.
 
+## data.json was damaged when Obsidian started
+
+KBCC either restores its automatic backup or stays read-only with a message. Keep the copy of the damaged file private. See [Back up](PORTABILITY_AND_RECOVERY.md#back-up) for what happens to the damaged file.
+
 ## An attachment row says “Linked reference not found”
 
 The full message is “Linked reference not found; it may be a note or file”. The plugin could not match that link to a file in the vault on this device. That is all it means. It does not prove that Sync failed or that the file was deleted. The file may not have arrived on this device yet, the link may be misspelled, or it may point at a note rather than an attachment. Check the link in the note, let Sync finish if you use it, and compare the same note on another device. Showing the row never creates a note or file.
@@ -215,6 +219,7 @@ In both cases, a failed in-memory candidate is never backup authority. Do not re
 Common intentional rejection reasons include:
 
 - unsupported or newer portable format;
+- text carrying bidirectional control characters, which could make one record visually impersonate another;
 - file over 10 MB or bounded-list limits;
 - malformed stable identities, titles, or hierarchy;
 - wrong source vault, base, or preset for recovery;

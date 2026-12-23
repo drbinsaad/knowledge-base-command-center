@@ -2,6 +2,8 @@
 
 Complete this checklist on a physical iPhone before tagging a release that changes search, navigation, modals, import/export, Sync handling, or mobile styles. Simulator and automated DOM results may accompany this record but do not replace it.
 
+All per-release device records are in [release-evidence/](release-evidence/). Each publishing authorization is specific to one candidate and does not reuse an earlier waiver.
+
 ## 0.28.2 Saving when a Sync update arrives
 
 Status: **Unverified — not executed on a physical iPhone or iPad.** Publication of 0.28.2 depends on a maintainer-authorized waiver for 0.28.2 only, recorded in the [0.28.2 evidence](release-evidence/0.28.2-iphone.md). Automated checks and checks in the Obsidian desktop app on macOS supplement, but do not execute, these physical rows. No earlier waiver is reused.

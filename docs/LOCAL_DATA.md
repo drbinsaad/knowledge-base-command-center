@@ -10,6 +10,8 @@ Each Library display profile stores layout, image-property name, card size, prop
 
 Portable Workspace format 3 remains unchanged inside package format 7; saved-view component format 2 preserves collection scopes. Private recovery format 13 restores organization and display profiles, including archived Library preferences. See [Portability and recovery](PORTABILITY_AND_RECOVERY.md) for scope and downgrade protection.
 
+<code>data.json</code> can be updated automatically, without a user action, by Sync reconciliation, schema migration, and vault renames.
+
 ## Four active App-local values and one legacy cleanup key
 
 Obsidian stores these as vault-specific App-local values outside the plugin folder; removing only the folder is not reliable cleanup:
@@ -41,3 +43,14 @@ Export current private recovery and back up the vault first. Run **Clear device-
 Cleanup includes the legacy external-image key. If cleanup fails, an old value may remain on disk, but it is still inert, including after restart. Removing it cannot undo requests previously sent by a private test build or clear browser cookies/cache. It does not modify another vault's or device's App-local data.
 
 If the plugin was removed before cleanup, reinstall and enable the same or a newer compatible build, run the clear command, then disable/remove it again. See [Library display and privacy](LIBRARY_DISPLAY_AND_PRIVACY.md) for the local-only release boundary and deferred online-cover proposal.
+
+## What KBCC reads
+
+- The plugin enumerates whole-vault Markdown file paths and cached Markdown metadata to build and reconcile indexes, offer note and template choices, and diagnose stale references.
+- It enumerates all loaded vault entries before retaining folder paths for settings pickers, and enumerates all vault file paths before retaining JSON packages for the in-vault picker. Path enumeration alone does not read note bodies.
+- Content reads are targeted; see the [trust boundary](../SECURITY.md#trust-boundary).
+- Copy buttons write only the plugin-generated command, wikilink, or path you selected; the plugin never reads clipboard contents.
+
+## How the local-only boundary is checked
+
+CI checks source and bundle for programmatic network APIs, audits the single image-source path, checks clipboard access, and exercises denied remote values with a local-image positive control. These checks support the local-only boundary; they do not approve the deferred online-cover proposal. Published releases carry GitHub build provenance attestation for <code>main.js</code>, <code>manifest.json</code>, and <code>styles.css</code>.
