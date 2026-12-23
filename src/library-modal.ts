@@ -1,3 +1,4 @@
+import { countLabel } from "./note-organizer-surfaces";
 import { Modal, Notice, Setting, setIcon } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import {
@@ -187,7 +188,7 @@ export class ManageLibrariesModal extends Modal {
       new ConfirmModal(
         this.app,
         "Archive library?",
-        `“${library.name}” will leave the tab bar and move destinations, but its ${count} records and exact heading structure remain fully restorable. If it is the current or default tab, ${this.plugin.data.settings.indexLabel} becomes the fallback. No Markdown note will be changed.`,
+        `“${library.name}” will leave the tab bar and move destinations, but its ${countLabel(count, "record")} and exact heading structure remain fully restorable. If it is the current or default tab, ${this.plugin.data.settings.indexLabel} becomes the fallback. No Markdown note will be changed.`,
         "Archive library",
         async () => {
           if (!this.isCurrent()) return;

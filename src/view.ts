@@ -3082,7 +3082,7 @@ export class EntVaultCommandCenterView extends ItemView {
       `Move to ${canonicalPath(value, canonicalRoot) || "Choose a valid destination"}`,
       `Curriculum placement: ${value.curriculumId || "ID required"}${parent ? ` under ${parent.curriculumId}` : ""}`,
       `Preserve ${record.sourceCount} source entr${record.sourceCount === 1 ? "y" : "ies"}; review_status stays unverified`,
-      `Preserve ${this.plugin.countMemberships(record.path)} collection membership(s); ${this.plugin.getBacklinkPaths(record.path).length} backlink source(s) detected`,
+      `Preserve ${countLabel(this.plugin.countMemberships(record.path), "collection membership", "collection membership(s)")}; ${countLabel(this.plugin.getBacklinkPaths(record.path).length, "backlink source", "backlink source(s)")} detected`,
     ];
   }
 
@@ -4235,7 +4235,7 @@ export class EntVaultCommandCenterView extends ItemView {
     }
     if (this.plugin.data.activeTab === "queues") {
       const uniqueVisible = uniqueRecords(queueRecords(this.smartQueues())).filter((record) => matchesParsedQuery(record, this.parsedQuery)).length;
-      this.countEl.createSpan({ text: `${visible} queue entries · ${uniqueVisible} unique` });
+      this.countEl.createSpan({ text: `${countLabel(visible, "queue entry", "queue entries")} · ${uniqueVisible} unique` });
     } else {
       const tab = this.plugin.data.activeTab;
       const paths = tab === "collections" ? new Set(collectionPaths(this.plugin.data.collections)) : null;
@@ -4364,7 +4364,7 @@ export class EntVaultCommandCenterView extends ItemView {
       attr: { "data-kbcc-focus": "browse-more" },
       text: nextRecords > 0
         ? `Show ${nextRecords.toLocaleString()} more`
-        : `Show ${nextStructures.toLocaleString()} more sections`,
+        : `Show ${countLabel(nextStructures, "more section")}`,
     });
     showMore.addEventListener("click", () => {
       const previousRows = this.browseRowsRendered;
@@ -4963,7 +4963,7 @@ export class EntVaultCommandCenterView extends ItemView {
     const otherBases = (results.counts ?? []).filter(({ total, source }) => total > 0
       && !results.groups.some((group) => group.source.baseId === source.baseId));
     for (const { source, total } of otherBases) {
-      parent.createDiv({ cls: "ent-cc-search-other-base", text: `${source.baseName}: ${total.toLocaleString()} matching entries beyond this page. Switch to this base and choose This base to narrow the search.`, attr: { role: "status" } });
+      parent.createDiv({ cls: "ent-cc-search-other-base", text: `${source.baseName}: ${countLabel(total, "matching entry", "matching entries")} beyond this page. Switch to this base and choose This base to narrow the search.`, attr: { role: "status" } });
     }
     if (results.total > results.rendered) {
       parent.createDiv({
@@ -6209,7 +6209,7 @@ export class EntVaultCommandCenterView extends ItemView {
     const placeholderQueue: QueueDefinition = {
       id: "imported-placeholders",
       title: "Imported placeholders needing notes",
-      description: `${placeholders.total} unresolved subject${placeholders.total === 1 ? "" : "s"}; ${placeholders.withCandidates} ${placeholders.withCandidates === 1 ? "has" : "have"} exact local title or ID candidates. Choose each subject to create or link deliberately; the plugin never links automatically.`,
+      description: `${placeholders.total} unresolved subject${placeholders.total === 1 ? "" : "s"}; ${placeholders.withCandidates} ${placeholders.withCandidates === 1 ? "has an exact local title or ID candidate" : "have exact local title or ID candidates"}. Choose each subject to create or link deliberately; the plugin never links automatically.`,
       records: placeholders.ordered,
     };
     if (!this.plugin.isClinicalMode()) {
@@ -6284,7 +6284,7 @@ export class EntVaultCommandCenterView extends ItemView {
       new TextPromptModal(this.app, {
         title: `Create collection from matches in ${baseName}`,
         placeholder: "Collection name",
-        submitLabel: `Create with ${records.length} current-base records`,
+        submitLabel: `Create with ${countLabel(records.length, "current-base record")}`,
         onSubmit: async (title) => {
           if (!ownsBase()) return;
           await this.plugin.mutate(`Create collection “${title}” from search`, () => {
@@ -6298,14 +6298,14 @@ export class EntVaultCommandCenterView extends ItemView {
     new CollectionPickerModal(this.app, targets, "Add", async (target) => {
       if (!ownsBase()) return;
       let placed = 0;
-      await this.plugin.mutate(`Add ${records.length} matching records from ${baseName} to collection`, () => {
+      await this.plugin.mutate(`Add ${countLabel(records.length, "matching record")} from ${baseName} to collection`, () => {
         for (const path of paths) placed += Number(this.addMembership(path, target));
       });
       if (!ownsBase()) return;
       new Notice(placed === 0
         ? "That collection destination no longer exists. Reopen the picker and choose again."
-        : `Added ${placed} matching records from ${baseName}. Source notes stayed in place.`);
-    }, `collection in ${baseName} (${records.length} current-base matches)`, () => {
+        : `Added ${countLabel(placed, "matching record")} from ${baseName}. Source notes stayed in place.`);
+    }, `collection in ${baseName} (${countLabel(records.length, "current-base match", "current-base matches")})`, () => {
       if (ownsBase()) this.promptNewCollection(paths);
     }).open();
   }

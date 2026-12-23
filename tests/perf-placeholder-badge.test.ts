@@ -148,7 +148,7 @@ test("control: a deleted-linked placeholder is recognised with a non-empty bindi
   }, [{ path: "Notes/Laryngomalacia.md", basename: "Laryngomalacia" }, ...outsideFiles(10)]);
   const queue = fx.view.smartQueues()[0];
   assert.deepEqual(queue?.records.map((item) => item.path), [placeholderPath]);
-  assert.match(queue?.description ?? "", /^1 unresolved subject; 1 has exact local title or ID candidates/u);
+  assert.match(queue?.description ?? "", /^1 unresolved subject; 1 has an exact local title or ID candidate/u);
   assert.ok(fx.counters.enumerations >= 1, "projection still runs because a projected placeholder exists");
   assert.deepEqual(fx.data.portableIndex.resolvedPathBySubjectId, { "s-gone": placeholderPath, "s-live": "Notes/Stridor.md" }, "opening a queue never links a note");
 });
@@ -159,7 +159,7 @@ test("control: an unbound subject keeps its exact title candidate and the cached
     data.portableIndex.resolvedPathBySubjectId = {};
     return [record("kbcc-placeholder:s-open", { title: "Zebra condition", role: "placeholder", isPlaceholder: true, portableId: "s-open", portableIndexed: true })];
   }, [{ path: "Other/Zebra condition.md", basename: "Zebra condition" }, ...outsideFiles(10)]);
-  assert.match(fx.view.smartQueues()[0]?.description ?? "", /^1 unresolved subject; 1 has exact local title or ID candidates/u);
+  assert.match(fx.view.smartQueues()[0]?.description ?? "", /^1 unresolved subject; 1 has an exact local title or ID candidate/u);
   const reads = fx.counters.metadataReads;
   assert.ok(reads > 0);
   fx.view.smartQueues();
@@ -255,7 +255,7 @@ test("control: outside title, then configured-ID edits refresh exact candidates 
 
   host.frontmatter[outside.path] = { title: "Zebra condition" };
   host.emitMetadata("changed", outside);
-  assert.match(candidateText(view), /^1 unresolved subject; 1 has exact local title or ID candidates/u, "false to match by title");
+  assert.match(candidateText(view), /^1 unresolved subject; 1 has an exact local title or ID candidate/u, "false to match by title");
 
   host.frontmatter[outside.path] = { title: "Different again" };
   host.emitMetadata("changed", outside);
@@ -263,7 +263,7 @@ test("control: outside title, then configured-ID edits refresh exact candidates 
 
   host.frontmatter[outside.path] = { title: "Different again", [host.plugin.data.settings.idProperty]: "ZEB-001" };
   host.emitMetadata("changed", outside);
-  assert.match(candidateText(view), /^1 unresolved subject; 1 has exact/u, "false to match by configured ID");
+  assert.match(candidateText(view), /^1 unresolved subject; 1 has an exact/u, "false to match by configured ID");
 
   host.frontmatter[outside.path] = { title: "Different again" };
   host.emitMetadata("changed", outside);

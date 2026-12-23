@@ -30,12 +30,12 @@ test("no source promises a restore the app cannot do", () => {
 
 test("desktop export says the download started, not that it was saved; mobile confirms only after the write", () => {
   const modal = read("src/portability-modal.ts");
-  assert.match(modal, /Export started: \$\{selectionCount\(selection\)\} selected sections were sent to your downloads\. This plugin cannot confirm the file was saved/);
+  assert.match(modal, /Export started: \$\{countLabel\(selectionCount\(selection\), "selected section"\)\} \$\{selectionCount\(selection\) === 1 \? "was" : "were"\} sent to your downloads\. This plugin cannot confirm the file was saved/);
   assert.doesNotMatch(modal, /new Notice\(`Exported \$\{selectionCount/);
   // The vault branch runs only after deliverJsonExport (which awaits writePortableJson) resolved.
   const vaultBranch = modal.indexOf('delivery.medium === "vault"');
   assert.ok(vaultBranch > modal.indexOf("await deliverJsonExport("));
-  assert.match(modal, /Saved \$\{selectionCount\(selection\)\} selected sections inside the vault/);
+  assert.match(modal, /Saved \$\{countLabel\(selectionCount\(selection\), "selected section"\)\} inside the vault/);
 });
 
 test("per-base labels and the private-rescue disclosure are shown", () => {

@@ -690,7 +690,7 @@ export class ExportImportCenterModal extends Modal {
       warning.createEl("p", {
         text: legacyCheck
           ? legacyCheck.referencedPathCount > 0
-            ? `This older file has no embedded vault identity. A conservative preflight found ${legacyCheck.existingPathCount} of ${legacyCheck.referencedPathCount} unique referenced paths in this vault, meeting the required at-least-half threshold of ${legacyCheck.requiredPathCount} (50%). This does not prove origin. Restore only if you know ${this.importSourceLabel || "the selected file"} came from this vault.`
+            ? `This older file has no embedded vault identity. A conservative preflight found ${legacyCheck.existingPathCount} of ${countLabel(legacyCheck.referencedPathCount, "unique referenced path")} in this vault, meeting the required at-least-half threshold of ${legacyCheck.requiredPathCount} (50%). This does not prove origin. Restore only if you know ${this.importSourceLabel || "the selected file"} came from this vault.`
             : `This older file has no embedded vault identity and contains no note-path references to preflight. Restore only if you know ${this.importSourceLabel || "the selected file"} came from this vault.`
           : recoveryCheck?.baseIdentity === "verified"
             ? `Recovery is restored by itself, never merged with portable sections. Its embedded vault, knowledge-base, and ${recovery?.sourceWorkspaceMode === "ent-clinical" ? "ENT clinical" : "Generic"} preset identities match the active base.`
@@ -802,7 +802,7 @@ export class ExportImportCenterModal extends Modal {
     summary.createEl("strong", { text: "Import complete" });
     summary.createEl("p", {
       text: completed.subjectCatalogImported
-        ? `${completed.addedSubjects} new subjects · ${completed.matchedSubjects} existing identity matches · ${completed.unresolvedSubjects} imported subjects awaiting a note.`
+        ? `${countLabel(completed.addedSubjects, "new subject")} · ${countLabel(completed.matchedSubjects, "existing identity match", "existing identity matches")} · ${countLabel(completed.unresolvedSubjects, "imported subject")} awaiting a note.`
         : "The selected plugin organization was applied successfully.",
     });
     const placeholderSummaryAvailable = completed.placeholderSummaryAvailable !== false;
@@ -810,7 +810,7 @@ export class ExportImportCenterModal extends Modal {
       text: !completed.subjectCatalogImported
         ? "No subject catalog was imported, so the placeholder queue was not rescanned. Markdown notes were not changed."
         : placeholderSummaryAvailable
-          ? `This knowledge base now has ${completed.totalPlaceholders} unresolved placeholder${completed.totalPlaceholders === 1 ? "" : "s"}; ${completed.exactCandidatePlaceholders} ${completed.exactCandidatePlaceholders === 1 ? "has" : "have"} exact local title or ID candidates for deliberate review. Markdown notes were not changed.`
+          ? `This knowledge base now has ${completed.totalPlaceholders} unresolved placeholder${completed.totalPlaceholders === 1 ? "" : "s"}; ${completed.exactCandidatePlaceholders} ${completed.exactCandidatePlaceholders === 1 ? "has an exact local title or ID candidate" : "have exact local title or ID candidates"} for deliberate review. Markdown notes were not changed.`
           : "The import succeeded, but its placeholder queue summary could not be refreshed. Open the queue to retry the live projection. Markdown notes were not changed.",
     });
     // Native ButtonComponent.setIcon replaces the label, so keep these
@@ -1069,7 +1069,8 @@ export class ExportImportCenterModal extends Modal {
     if (normalized.index) parts.push(countLabel(summary.groups, "group"), countLabel(summary.indexSubjects, "index subject"));
     for (const library of summary.libraries) {
       if (!normalized.libraryIds.includes(library.id)) continue;
-      parts.push(`${library.subjects} ${library.name}`);
+      const singular = value.components.index?.libraries?.find((item) => item.id === library.id)?.singularName ?? library.name;
+      parts.push(countLabel(library.subjects, singular, library.name));
     }
     const explicitlyCountedSubjects = (normalized.index ? summary.indexSubjects : 0)
       + summary.libraries
@@ -1112,10 +1113,10 @@ export class ExportImportCenterModal extends Modal {
     });
     box.createEl("strong", { text: "Predicted outcome" });
     box.createEl("p", {
-      text: `${preview.result.addedSubjects} new subjects · ${preview.result.matchedSubjects} existing identity matches · ${preview.importedAwaitingNotes} selected subjects awaiting a note`,
+      text: `${countLabel(preview.result.addedSubjects, "new subject")} · ${countLabel(preview.result.matchedSubjects, "existing identity match", "existing identity matches")} · ${countLabel(preview.importedAwaitingNotes, "selected subject")} awaiting a note`,
     });
     box.createEl("p", {
-      text: `Whole base after import: ${preview.after.total} placeholders (${preview.after.index} in Index, ${preview.after.libraries} in Libraries, ${preview.after.unplaced} unplaced). ${preview.postImportCandidates} have exact local title or ID candidates for manual review.`,
+      text: `Whole base after import: ${countLabel(preview.after.total, "placeholder")} (${preview.after.index} in Index, ${preview.after.libraries} in Libraries, ${preview.after.unplaced} unplaced). ${preview.postImportCandidates} ${preview.postImportCandidates === 1 ? "has an exact local title or ID candidate" : "have exact local title or ID candidates"} for manual review.`,
     });
     box.createEl("p", {
       text: "No candidate will be linked automatically. You will be able to review placeholders individually after import.",
@@ -1174,12 +1175,12 @@ export class ExportImportCenterModal extends Modal {
       if (delivery.medium === "vault") {
         if (!this.guardOpenedBase()) return;
         if (selection.recovery) this.plugin.recordRecoveryExport(now.getTime());
-        new Notice(`Saved ${selectionCount(selection)} selected sections inside the vault at ${delivery.file.path}. Note contents were not included.`, 8000);
+        new Notice(`Saved ${countLabel(selectionCount(selection), "selected section")} inside the vault at ${delivery.file.path}. Note contents were not included.`, 8000);
         this.closeNow();
         return;
       }
       if (selection.recovery) this.plugin.recordRecoveryExport(now.getTime());
-      new Notice(`Export started: ${selectionCount(selection)} selected sections were sent to your downloads. This plugin cannot confirm the file was saved, so check your downloads folder. Note contents and attachments were not included.`, 10000);
+      new Notice(`Export started: ${countLabel(selectionCount(selection), "selected section")} ${selectionCount(selection) === 1 ? "was" : "were"} sent to your downloads. This plugin cannot confirm the file was saved, so check your downloads folder. Note contents and attachments were not included.`, 10000);
       this.closeNow();
     } catch (error) {
       if (!this.guardOpenedBase()) return;

@@ -1,3 +1,4 @@
+import { countLabel } from "./note-organizer-surfaces";
 import {
   MAX_TRANSFER_LIST_ITEMS,
   MAX_TRANSFER_TOTAL_REFERENCES,
@@ -238,7 +239,7 @@ export function withLegacyIndexReviewSelection(
     throw new Error("The legacy linked-folder selection is too large. Review it again.");
   }
   if (preservePaths.length > plan.preserveCapacity) {
-    throw new Error(`This knowledge base can preserve at most ${plan.preserveCapacity.toLocaleString()} more direct Index members.`);
+    throw new Error(`This knowledge base can preserve at most ${countLabel(plan.preserveCapacity, "more direct Index member")}.`);
   }
   const candidates = new Set(plan.candidates.map((candidate) => candidate.path));
   const selected = new Set<string>();

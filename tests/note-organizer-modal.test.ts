@@ -620,7 +620,7 @@ test("Index parent search filters in place without changing the selected locatio
   assert.equal(selectByLabel(surface.content, "Under heading or note"), select, "typing updates options without rebuilding controls");
   assert.equal(select.value, selectedPath);
   assert.deepEqual(select.querySelectorAll("option").map((option) => option.getAttribute("value")), ["", selectedPath, "Vault/Parent 19.md"]);
-  assert.match(surface.content.textContent, /1 matching locations.*Your current selection is kept/u);
+  assert.match(surface.content.textContent, /1 matching location\..*Your current selection is kept/u);
   search.value = "no location matches this";
   search.dispatch("input");
   assert.equal(select.querySelectorAll("option").length, 2);

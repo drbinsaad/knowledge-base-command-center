@@ -1276,7 +1276,7 @@ export class NoteOrganizerModal extends Modal {
       });
     }
     const omitted = this.selectedPaths.size - visible.length;
-    if (omitted > 0) tray.createDiv({ cls: "ent-cc-note-organizer-omitted", text: `${omitted.toLocaleString()} more selected notes are retained without rendering them here.` });
+    if (omitted > 0) tray.createDiv({ cls: "ent-cc-note-organizer-omitted", text: `${countLabel(omitted, "more selected note")} ${omitted === 1 ? "is retained without rendering it" : "are retained without rendering them"} here.` });
   }
 
   private renderDestinations(parent: HTMLElement): void {
@@ -1296,7 +1296,7 @@ export class NoteOrganizerModal extends Modal {
       }
       description.createEl("bdi", { text: path.slice(slash + 1), attr: { dir: "auto" } });
     } else {
-      description.setText(`${this.selectedPaths.size.toLocaleString()} selected notes inherit the shared destinations unless you choose Skip or Custom below.`);
+      description.setText(`${countLabel(this.selectedPaths.size, "selected note")} ${this.selectedPaths.size === 1 ? "inherits" : "inherit"} the shared destinations unless you choose Skip or Custom below.`);
     }
     if (this.singleNoteUnavailable()) {
       parent.createDiv({ cls: "ent-cc-note-organizer-error", text: "This note is no longer available. Close this window and open the note again.", attr: { role: "alert" } });
@@ -1644,7 +1644,7 @@ export class NoteOrganizerModal extends Modal {
       }
       for (const item of visible) select.createEl("option", { text: item.name, attr: { value: item.id, dir: "auto" } });
       select.value = destination.primary.subheadingId ?? "";
-      status.setText(`${matches.length.toLocaleString()} matching locations.${matches.length > 300 ? " Showing the first 300; narrow your search." : ""}${selected && !matches.includes(selected) ? " Your current selection is kept." : ""}`);
+      status.setText(`${countLabel(matches.length, "matching location")}.${matches.length > 300 ? " Showing the first 300; narrow your search." : ""}${selected && !matches.includes(selected) ? " Your current selection is kept." : ""}`);
     };
     search.addEventListener("input", () => {
       this.parentQueries.set(destination.key, search.value);
@@ -1822,14 +1822,16 @@ export class NoteOrganizerModal extends Modal {
       text: "Review exact organization changes",
       attr: { tabindex: "-1", "data-organizer-focus": "stage-heading:review" },
     });
-    intro.createEl("p", { text: this.singleNote ? "Check the location below, then save. Other notes stay unchanged, and you can Undo this organization change." : "This review was prepared against the host’s current knowledge-base state. Apply uses its exact immutable prepared token." });
+    // The footer button reads "Done — no changes needed" when nothing changes, so do not name Apply then.
+    const applyHint = this.prepared?.summary.changeCount === 0 ? "" : " Nothing is saved until you choose Apply organization.";
+    intro.createEl("p", { text: this.singleNote ? "Check the location below, then save. Other notes stay unchanged, and you can Undo this organization change." : `Check the changes below.${applyHint}` });
     const prepared = this.prepared;
     if (!prepared) {
       parent.createDiv({ cls: "ent-cc-note-organizer-error", text: "No prepared review is available. Return to Destinations and prepare it again.", attr: { role: "alert" } });
       return;
     }
     const summary = parent.createDiv({ cls: "ent-cc-note-organizer-review-summary" });
-    summary.createEl("strong", { text: `${prepared.summary.noteCount.toLocaleString()} notes · ${prepared.summary.baseCount.toLocaleString()} knowledge bases · ${prepared.summary.changeCount.toLocaleString()} organization changes` });
+    summary.createEl("strong", { text: `${countLabel(prepared.summary.noteCount, "note")} · ${countLabel(prepared.summary.baseCount, "knowledge base")} · ${countLabel(prepared.summary.changeCount, "organization change")}` });
     summary.createDiv({ text: `${prepared.summary.unchangedCount.toLocaleString()} unchanged · ${prepared.summary.skippedCount.toLocaleString()} skipped` });
     parent.createDiv({
       cls: "ent-cc-note-organizer-zero-impact",
@@ -2022,8 +2024,8 @@ export class NoteOrganizerModal extends Modal {
       this.stage = "review";
       this.pendingFocusKey = "stage-heading:review";
       this.liveMessage = prepared.errors.length > 0
-        ? `Review prepared with ${prepared.errors.length.toLocaleString()} blocking errors.`
-        : `Review prepared with ${prepared.summary.changeCount.toLocaleString()} organization changes.`;
+        ? `Review prepared with ${countLabel(prepared.errors.length, "blocking error")}.`
+        : `Review prepared with ${countLabel(prepared.summary.changeCount, "organization change")}.`;
     } catch (error) {
       if (!this.modalOpen) return;
       this.actionError = `Could not prepare the review: ${errorText(error)}`;
@@ -2053,7 +2055,7 @@ export class NoteOrganizerModal extends Modal {
       // Pass the exact opaque value back; never clone or derive a replacement.
       const result = await this.host.applyPrepared(prepared.preparedToken);
       if (!this.modalOpen) return;
-      this.liveMessage = result.message ?? `${result.changedNotes.toLocaleString()} notes organized across ${result.changedBases.toLocaleString()} knowledge bases.`;
+      this.liveMessage = result.message ?? `${countLabel(result.changedNotes, "note")} organized across ${countLabel(result.changedBases, "knowledge base")}.`;
       try {
         this.onApplied?.(result);
       } catch (error) {

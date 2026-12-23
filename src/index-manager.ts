@@ -1,3 +1,4 @@
+import { countLabel } from "./note-organizer-surfaces";
 import { Menu, Modal, Notice, Setting, TFile, TFolder, setIcon } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import {
@@ -576,7 +577,7 @@ export class IndexManagerModal extends Modal {
     if (paths.length === 0) return;
     if (mode === "restore" && !this.plugin.canVisuallyMoveAcrossGroups()) {
       this.run(async () => {
-        await this.plugin.restoreRecordsToIndex(paths, `Restore ${paths.length} notes to this knowledge base`);
+        await this.plugin.restoreRecordsToIndex(paths, `Restore ${countLabel(paths.length, "note")} to this knowledge base`);
         if (!this.guardOpenedBase()) return;
         this.selected.clear();
         this.tab = "indexed";
@@ -628,7 +629,7 @@ export class IndexManagerModal extends Modal {
     if (paths.length === 0) return;
     new ConfirmModal(this.app, "Remove selected notes from index?", `${paths.length} membership${paths.length === 1 ? "" : "s"} will be removed. Markdown notes and collection memberships remain untouched. ${REMOVAL_PLACEMENT_AND_UNDO_NOTE}`, "Remove from index", async () => {
       if (!this.guardOpenedBase()) return;
-      await this.plugin.removeRecordsFromIndex(paths, `Remove ${paths.length} notes from this knowledge base`);
+      await this.plugin.removeRecordsFromIndex(paths, `Remove ${countLabel(paths.length, "note")} from this knowledge base`);
       if (!this.guardOpenedBase()) return;
       this.selected.clear();
       this.render();
@@ -657,7 +658,7 @@ export class IndexManagerModal extends Modal {
       const row = list.createDiv({ cls: "ent-cc-manager-group" });
       const text = row.createDiv({ cls: "ent-cc-manager-note-text" });
       text.createDiv({ cls: "ent-cc-manager-note-title", text: group });
-      text.createDiv({ cls: "ent-cc-picker-meta", text: `${members.length} indexed ${this.plugin.data.settings.itemPlural}` });
+      text.createDiv({ cls: "ent-cc-picker-meta", text: countLabel(members.length, `indexed ${this.plugin.data.settings.itemSingular}`, `indexed ${this.plugin.data.settings.itemPlural}`) });
       const actions = row.createEl("button", {
         cls: "ent-cc-button ent-cc-manager-group-actions",
         type: "button",

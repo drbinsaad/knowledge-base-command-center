@@ -1,3 +1,4 @@
+import { countLabel } from "./note-organizer-surfaces";
 import { Modal, Notice, Setting } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import { errorMessage } from "./model";
@@ -434,7 +435,7 @@ export class PortfolioTransferModal extends Modal {
       this.closeNow();
       return;
     }
-    new Notice(`Exported ${bundle.manifest.baseCount} independent portable packages. Note bodies and attachments were not included.`);
+    new Notice(`Exported ${countLabel(bundle.manifest.baseCount, "independent portable package")}. Note bodies and attachments were not included.`);
     this.closeNow();
   }
 
@@ -445,7 +446,7 @@ export class PortfolioTransferModal extends Modal {
     });
     const fileSetting = new Setting(parent)
       .setName("Portfolio JSON")
-      .setDesc(this.bundle ? `${this.sourceLabel || "Selected file"} · ${this.bundle.manifest.baseCount} source bases` : "No portfolio selected.")
+      .setDesc(this.bundle ? `${this.sourceLabel || "Selected file"} · ${countLabel(this.bundle.manifest.baseCount, "source base")}` : "No portfolio selected.")
       .addButton((button) => button
         .setButtonText(this.busy === "file" ? "Reading…" : "Choose file")
         .setDisabled(Boolean(this.busy))
@@ -460,7 +461,7 @@ export class PortfolioTransferModal extends Modal {
       const card = parent.createDiv({ cls: "ent-cc-portfolio-map-card" });
       const sourceSetting = new Setting(card)
         .setName(manifest.sourceBaseName)
-        .setDesc(`${manifest.sourceWorkspaceMode === "ent-clinical" ? "ENT clinical" : "Generic"} · ${manifest.subjects} subjects · ${manifest.packageBytes.toLocaleString()} bytes`)
+        .setDesc(`${manifest.sourceWorkspaceMode === "ent-clinical" ? "ENT clinical" : "Generic"} · ${countLabel(manifest.subjects, "subject")} · ${manifest.packageBytes.toLocaleString()} bytes`)
         .addToggle((toggle) => {
           toggle.toggleEl.setAttribute("data-portfolio-focus", `source-${manifest.sourceBaseId}`);
           toggle.setValue(enabled)
