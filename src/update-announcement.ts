@@ -20,21 +20,21 @@ interface ParsedSemanticVersion {
   prerelease: string[] | null;
 }
 
-export const UPDATE_ANNOUNCEMENT_0_28_1: UpdateAnnouncement = {
-  version: "0.28.1",
-  title: "What’s new in Knowledge Base Command Center 0.28.1",
-  intro: "Phone layout fixes across KBCC windows, and a save that fails is now noticed.",
+export const UPDATE_ANNOUNCEMENT_0_28_2: UpdateAnnouncement = {
+  version: "0.28.2",
+  title: "What’s new in Knowledge Base Command Center 0.28.2",
+  intro: "Safer saving when a Sync update arrives at the same moment.",
   highlights: [
-    "On phones, footers no longer cover fields or text in the Library, knowledge-base, Export, Manage index and topic windows, and tabs are big enough to tap.",
-    "If the save of an edit to KBCC data cannot be confirmed, the edit is undone on screen and a message says so.",
-    "Paths that mix Arabic and English folder names keep their folders in order. Organize this note has a close button you can reach and plainer wording.",
-    "Counts read correctly (1 group, 2 groups), more windows share one Cancel look and button spacing, and the close X is dimmed while Create note or Quick append is saving.",
+    "If a Sync update arrives while KBCC is saving, an edit that was confirmed as saved is no longer undone.",
+    "If a change from another device has arrived but KBCC has not read it yet, KBCC does not save over it. It reads the change first and asks you to make your edit again.",
+    "If both devices changed the same knowledge base, one version is kept, the other is saved as a private conflict backup in your vault, and a message says so.",
+    "If a save replaced a data file from a newer KBCC version, that file is put back and KBCC becomes read-only. The release notes name the rare cases that are still open.",
   ],
-  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.1",
+  releaseUrl: "https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.2",
 };
 
 const ANNOUNCEMENTS = new Map<string, UpdateAnnouncement>([
-  [UPDATE_ANNOUNCEMENT_0_28_1.version, UPDATE_ANNOUNCEMENT_0_28_1],
+  [UPDATE_ANNOUNCEMENT_0_28_2.version, UPDATE_ANNOUNCEMENT_0_28_2],
 ]);
 
 function parseSemanticVersion(value: string): ParsedSemanticVersion | null {

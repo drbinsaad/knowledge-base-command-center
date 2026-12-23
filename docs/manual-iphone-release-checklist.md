@@ -2,9 +2,25 @@
 
 Complete this checklist on a physical iPhone before tagging a release that changes search, navigation, modals, import/export, Sync handling, or mobile styles. Simulator and automated DOM results may accompany this record but do not replace it.
 
-## 0.28.1 Phone layout, saving, right-to-left paths and wording
+## 0.28.2 Saving when a Sync update arrives
 
-Status: **Unverified — not executed on a physical iPhone, iPad or folding phone.** Publication of 0.28.1 depends on a maintainer-authorized waiver for 0.28.1 only, recorded in the [0.28.1 evidence](release-evidence/0.28.1-iphone.md). Automated checks in emulated phone, folded-phone and tablet sizes supplement, but do not execute, these physical rows. No earlier waiver is reused.
+Status: **Unverified — not executed on a physical iPhone or iPad.** Publication of 0.28.2 depends on a maintainer-authorized waiver for 0.28.2 only, recorded in the [0.28.2 evidence](release-evidence/0.28.2-iphone.md). Automated checks and checks in the Obsidian desktop app on macOS supplement, but do not execute, these physical rows. No earlier waiver is reused.
+
+Use a synthetic vault only, with KBCC 0.28.2 on both devices.
+
+1. On two devices with Obsidian Sync, edit different knowledge bases at the same time. Verify both edits are on both devices after Sync settles, and after both apps are restarted.
+2. Edit the same knowledge base on both devices at the same time. Verify both devices settle on one version, the other version is in a private conflict backup, and a message says so.
+3. Take one device offline, edit on both, reconnect. Verify no edit disappears without a message or a private backup, and that an edit KBCC refuses can be made again.
+4. Close Obsidian straight after an edit on iPhone and iPad and reopen it. Verify the edit is there, or a message or private backup explains it.
+5. Verify ordinary edits on iPhone and iPad save without a refusal, an extra copy or a new message.
+6. Verify the new messages can be read with VoiceOver, large text and right-to-left text.
+7. Upgrade from 0.28.1 and verify four highlights, reachable actions, no replay after reload and exactly https://github.com/drbinsaad/knowledge-base-command-center/releases/tag/0.28.2 in What's new.
+
+All physical rows remain **Unexecuted**. This is not a physical-device Pass.
+
+## Historical 0.28.1 Phone layout, saving, right-to-left paths and wording
+
+Status: **Maintainer-authorized waiver for 0.28.1 only — Unverified — not executed on a physical iPhone, iPad or folding phone.** On 13 December 2026 the maintainer authorized publication of 0.28.1, naming the scope and waiving the untested physical checks for 0.28.1 only; the exact words are in the [0.28.1 evidence](release-evidence/0.28.1-iphone.md). Automated checks in emulated phone, folded-phone and tablet sizes supplement, but do not execute, these physical rows. No earlier waiver is reused.
 
 1. On iPhone, open **Organize this note** and verify the close button sits below the status bar and can be tapped, the window has one frame, and an Arabic note title starts from the right with its folder and name in order.
 2. On iPhone and on a folding phone, folded and unfolded, open Manage index, the Export / import center, Multi-base portfolio transfer, Creation defaults, Manage knowledge bases, New knowledge base, Manage libraries, the ENT clinical topic form and Review legacy index source. Verify no footer covers a field, a button or text, nothing scrolls sideways, tabs and icons can be tapped, and "Delete permanently" fits its button.

@@ -144,15 +144,15 @@ function expectInside(label: string, inner: Bounds, outer: Bounds) {
 }
 
 for (const scenario of scenarios) {
-  test(`What's new 0.28.1: ${scenario.name} ${scenario.width}x${scenario.height}`, async ({ page }, testInfo) => {
+  test(`What's new 0.28.2: ${scenario.name} ${scenario.width}x${scenario.height}`, async ({ page }, testInfo) => {
     await openView(page, scenario);
-    const title = "What’s new in Knowledge Base Command Center 0.28.1";
+    const title = "What’s new in Knowledge Base Command Center 0.28.2";
     const dialog = page.getByRole("dialog", { name: title, exact: true });
-    const region = dialog.getByRole("region", { name: "Version 0.28.1 highlights", exact: true });
+    const region = dialog.getByRole("region", { name: "Version 0.28.2 highlights", exact: true });
     const items = region.getByRole("listitem");
-    const link = dialog.getByRole("link", { name: "Read the complete 0.28.1 release notes on GitHub (opens in your browser)", exact: true });
+    const link = dialog.getByRole("link", { name: "Read the complete 0.28.2 release notes on GitHub (opens in your browser)", exact: true });
     const button = dialog.getByRole("button", { name: "Continue", exact: true });
-    await expect(dialog, "The 0.28.1 announcement must open").toBeVisible();
+    await expect(dialog, "The 0.28.2 announcement must open").toBeVisible();
     const geometry = await measureGeometry(dialog);
     await testInfo.attach("whats-new-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
     const { initial, afterScroll, viewport, visibleBody, highlights } = geometry;
