@@ -6,7 +6,9 @@ import {
   enforceStoredTextBounds,
   migrateData,
   migrateStore,
-  snapshotPersonal,
+  parseDeviceLocalPluginState,
+  createDeviceLocalPluginState,
+  curriculumContainerKey,
   type PluginData,
 } from "../src/model.ts";
 
@@ -35,7 +37,10 @@ const fields: Array<[string, (data: PluginData) => void]> = [
     data.portableIndex.groups = [{ id: "group", title: long, order: 0 }];
     data.portableIndex.subjects = [{ id: "subject", title: long, groupId: "group", parentId: null, order: 0, indexed: true, configuredId: "", recordKind: "topic" }];
   }],
-  ["named snapshot", (data) => { data.layoutSnapshots = [snapshotPersonal(data, long)]; }],
+  ["group name with a manual note order", (data) => {
+    data.indexGroupByPath = { "Notes/A.md": long };
+    data.curriculumVisual.orderByContainer = { [curriculumContainerKey(long, null)]: ["Notes/A.md"] };
+  }],
 ];
 
 for (const [name, fill] of fields) {
@@ -56,4 +61,43 @@ test("T60: text at the limit is kept exactly", () => {
   const before = structuredClone(data);
   enforceStoredTextBounds(data);
   assert.deepEqual(data, before);
+});
+
+test("T60: a group name near the limit keeps its manual note order after a restart", () => {
+  for (const name of ["Z".repeat(9_996), "Z".repeat(MAX_TRANSFER_TEXT_LENGTH), long, "\u0130".repeat(6_000)]) {
+    const data = migrateData(null);
+    data.indexGroupByPath = { "Notes/A.md": name, "Notes/B.md": name };
+    data.curriculumVisual.orderByContainer = { [curriculumContainerKey(name, null)]: ["Notes/B.md", "Notes/A.md"] };
+    enforceStoredTextBounds(data);
+    const loaded = migrateStore(JSON.parse(JSON.stringify(createDefaultStore(data, 1, "vault-t60")))).bases[0]!.data;
+    const saved = loaded.indexGroupByPath["Notes/A.md"]!;
+    assert.deepEqual(loaded.curriculumVisual.orderByContainer[curriculumContainerKey(saved, null)], ["Notes/B.md", "Notes/A.md"]);
+  }
+});
+
+test("T60: a collapsed long group name does not erase this device's Undo history", () => {
+  const data = migrateData(null);
+  data.collapsed.curriculumDomains = ["g".repeat(5_000), long];
+  enforceStoredTextBounds(data);
+  const state = createDeviceLocalPluginState(createDefaultStore(data, 1, "vault-t60"));
+  assert.doesNotThrow(() => parseDeviceLocalPluginState(JSON.parse(JSON.stringify(state))));
+});
+
+test("T59: this device's Undo history survives a selected or collapsed note with joined emoji or Arabic marks", () => {
+  for (const path of ["Team \u{1F469}\u200D\u{1F52C}.md", "\u0645\u06CC\u200C\u062E.md", "A\u200F.md"]) {
+    const data = migrateData(null);
+    data.selectedPath = path;
+    data.collapsed.curriculumNodes = [path];
+    const state = createDeviceLocalPluginState(createDefaultStore(data, 1, "vault-t59"));
+    const parsed = parseDeviceLocalPluginState(JSON.parse(JSON.stringify(state)));
+    assert.equal(parsed.bases[0]!.view.selectedPath, path);
+    assert.deepEqual(parsed.bases[0]!.view.collapsed.curriculumNodes, [path]);
+  }
+});
+
+test("T59: real control characters in this device's state are still refused", () => {
+  const data = migrateData(null);
+  data.selectedPath = "A\u0007.md";
+  const state = createDeviceLocalPluginState(createDefaultStore(data, 1, "vault-t59"));
+  assert.throws(() => parseDeviceLocalPluginState(JSON.parse(JSON.stringify(state))), /malformed/u);
 });

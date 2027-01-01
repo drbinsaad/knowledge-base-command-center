@@ -3676,7 +3676,8 @@ export function enforceStoredTextBounds(data: PluginData): void {
     path: clampStoredText(source.path),
     origin: source.origin,
   })));
-  data.indexGroupOrder = data.indexGroupOrder.map(clampStoredText);
+  data.indexGroupOrder = [...new Set(data.indexGroupOrder.map(clampStoredText))];
+  data.collapsed.curriculumDomains = [...new Set(data.collapsed.curriculumDomains.map(clampStoredText))];
   for (const key of Object.keys(data.indexGroupAliases)) {
     const clampedKey = clampStoredText(key);
     const value = clampStoredText(data.indexGroupAliases[key] ?? "");
@@ -4156,7 +4157,8 @@ function migrateDataWithBudget(
 }
 
 export function curriculumContainerKey(domain: string, parentPath: string | null): string {
-  return parentPath ? `parent:${parentPath}` : `root:${domain.toLowerCase()}`;
+  // The prefix, and a few letters in lower case, can push a name past the limit.
+  return clampStoredText(parentPath ? `parent:${parentPath}` : `root:${domain.toLowerCase()}`);
 }
 
 interface CurriculumLookup {
@@ -6118,7 +6120,8 @@ function serializedUtf8Bytes(value: unknown): number {
 }
 
 function strictLocalString(value: unknown, label: string, maxLength: number): string {
-  if (typeof value !== "string" || value.length > maxLength || /[\p{Cc}\p{Cf}]/u.test(value)) {
+  // Format characters are legal in file names: joined emoji, Arabic and Persian marks.
+  if (typeof value !== "string" || value.length > maxLength || /\p{Cc}/u.test(value)) {
     throw new Error(`${label} is malformed.`);
   }
   return value;
@@ -6126,7 +6129,7 @@ function strictLocalString(value: unknown, label: string, maxLength: number): st
 
 function strictLocalStringList(input: unknown, label: string, maxCount = MAX_TRANSFER_LIST_ITEMS): string[] {
   if (!Array.isArray(input) || input.length > maxCount) throw new Error(`${label} is malformed or too large.`);
-  return input.map((value, index) => strictLocalString(value, `${label} entry ${index + 1}`, 4096));
+  return input.map((value, index) => strictLocalString(value, `${label} entry ${index + 1}`, MAX_TRANSFER_TEXT_LENGTH));
 }
 
 /**
