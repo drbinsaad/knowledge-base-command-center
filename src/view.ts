@@ -2,7 +2,7 @@ import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from 
 import type EntVaultCommandCenterPlugin from "./main";
 import { countLabel } from "./note-organizer-surfaces";
 import { captureViewFocus, restoreViewFocus, readableStatus, relativeUpdatedTime, recordAvailabilitySummary } from "./view-state";
-import { DEFAULT_INSPECTOR_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
+import { DEFAULT_INSPECTOR_WIDTH, MIN_SPLIT_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
 import { cleanSearchViewFilters, type SearchViewFilters } from "./model";
 import type { CatalogPlacementTarget } from "./main";
 import { IndexManagerModal, REMOVAL_PLACEMENT_AND_UNDO_NOTE, type ManagerTab } from "./index-manager";
@@ -5375,10 +5375,13 @@ export class EntVaultCommandCenterView extends ItemView {
   private applyPaneWidth(width: number, allowRender = true): void {
     if (!Number.isFinite(width) || width <= 0) return;
     const previous = this.paneLayout;
-    const measuredLayout = classifyPaneWidth(width);
-    // Tablets keep the mobile browse/detail route even when landscape or a
-    // large screen crosses the desktop two-column breakpoint.
-    const next = Platform.isMobile && !this.getWorkspaceLayoutPreference().tabletSplit && measuredLayout === "wide" ? "compact" : measuredLayout;
+    let next = classifyPaneWidth(width);
+    // Mobile keeps the browse/detail route at every width until split view is
+    // chosen. That choice then applies wherever both sides fit, which includes
+    // an open iPhone Duo (951 points), below the desktop breakpoint.
+    if (Platform.isMobile && next !== "narrow") {
+      next = width >= MIN_SPLIT_WIDTH && this.getWorkspaceLayoutPreference().tabletSplit ? "wide" : "compact";
+    }
     const modeChanged = next !== previous;
     this.paneWidth = width;
     this.paneLayout = next;
@@ -5652,7 +5655,7 @@ export class EntVaultCommandCenterView extends ItemView {
     const toggle = parent.createEl("button", {
       cls: "ent-cc-button",
       text: "Split view on wide screens",
-      attr: { type: "button", "aria-pressed": String(this.getWorkspaceLayoutPreference().tabletSplit), "data-kbcc-focus": "tablet-split", title: "Show the index and note details side by side when this pane is at least 1050 pixels wide. Narrow screens always use full-width details." },
+      attr: { type: "button", "aria-pressed": String(this.getWorkspaceLayoutPreference().tabletSplit), "data-kbcc-focus": "tablet-split", title: `Show the index and note details side by side when this pane is at least ${MIN_SPLIT_WIDTH} pixels wide. Narrow screens always use full-width details.` },
     });
     toggle.addEventListener("click", () => {
       const preference = this.getWorkspaceLayoutPreference();

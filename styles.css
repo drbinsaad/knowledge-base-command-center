@@ -7496,6 +7496,10 @@
 .ent-cc-view.is-mobile-split .ent-cc-related-record,
 .ent-cc-view.is-mobile-split .ent-cc-linked-first { min-height: 44px; }
 .ent-cc-view.is-mobile-split .ent-cc-search-option select { height: 44px; /* WebKit ignores min-height */ }
+/* Split view on an open folding phone is narrower than the single-column
+   breakpoints above, so restore two panes that each scroll by themselves. */
+.ent-cc-view.is-mobile-split .ent-cc-workspace { overflow: hidden; }
+.ent-cc-view.is-mobile-split :is(.ent-cc-tree-panel, .ent-cc-inspector) { min-height: 0; overflow: auto; }
 .ent-cc-view.is-mobile-split .ent-cc-workspace-separator::after {
   content: "";
   position: absolute;

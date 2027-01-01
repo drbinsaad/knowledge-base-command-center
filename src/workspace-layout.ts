@@ -5,6 +5,8 @@ export const MIN_INSPECTOR_WIDTH = 320;
 export const MAX_INSPECTOR_WIDTH = 2000;
 export const MIN_INDEX_WIDTH = 520;
 export const WORKSPACE_SEPARATOR_WIDTH = 24;
+/** Narrowest pane that fits the index, the resize bar and the note details side by side. */
+export const MIN_SPLIT_WIDTH = MIN_INDEX_WIDTH + WORKSPACE_SEPARATOR_WIDTH + MIN_INSPECTOR_WIDTH;
 
 export interface WorkspaceLayoutPreference {
   inspectorWidth: number;
