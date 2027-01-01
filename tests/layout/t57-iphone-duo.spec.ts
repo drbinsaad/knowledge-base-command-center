@@ -1,0 +1,151 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+// Screen sizes of the iPhone Duo in CSS pixels, from Xcode 27.3's device
+// profile. Browser emulation only: no Obsidian app, hinge or native keyboard.
+const closed = { width: 466, height: 678 };
+const closedSideways = { width: 678, height: 466 };
+const open = { width: 951, height: 669 };
+const openTall = { width: 669, height: 951 };
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+type Size = { width: number; height: number };
+type ModalKind = "index-manager" | "index-manager-available" | "note-membership";
+type HarnessWindow = Window & { kbccBrowserHarness: { ready: boolean; openModal(kind: ModalKind): void; close(): Promise<void> } };
+let bundle: string;
+let styles: string[];
+
+test.use({ hasTouch: true });
+
+test.beforeAll(async () => {
+  const built = await build({
+    entryPoints: [path.join(root, "tests/browser/view-harness.ts")],
+    bundle: true, write: false, format: "iife", platform: "browser", target: "es2022",
+    alias: { obsidian: path.join(root, "tests/browser/obsidian-browser.ts") },
+  });
+  bundle = built.outputFiles[0].text;
+  styles = await Promise.all(["tests/browser/host.css", "styles.css"].map((name) => readFile(path.join(root, name), "utf8")));
+});
+
+async function openView(page: Page, size: Size, dir = "ltr"): Promise<void> {
+  await page.setViewportSize(size);
+  await page.goto("about:blank#mobile=true&count=80");
+  await page.setContent(`<!doctype html><html lang="en" dir="${dir}"><body class="theme-light is-mobile${dir === "rtl" ? " mod-rtl" : ""}"><main id="kbcc-view" class="view-content"></main></body></html>`);
+  for (const content of styles) await page.addStyleTag({ content });
+  await page.addScriptTag({ content: bundle });
+  await expect.poll(() => page.evaluate(() => (window as unknown as HarnessWindow).kbccBrowserHarness?.ready)).toBe(true);
+}
+
+test.afterEach(async ({ page }) => {
+  await page.evaluate(() => (window as unknown as HarnessWindow).kbccBrowserHarness?.close());
+});
+
+async function turnOnSplit(page: Page): Promise<void> {
+  const details = page.locator(".ent-cc-workspace-options > summary");
+  await details.tap();
+  await page.getByRole("button", { name: "Split view on wide screens", exact: true }).tap();
+  await details.tap();
+}
+
+async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const value = await locator.boundingBox();
+  if (!value) throw new Error("Element has no box");
+  return value;
+}
+
+for (const dir of ["ltr", "rtl"]) {
+  test(`T57: split view works on the open Duo and survives closing and opening it (${dir})`, async ({ page }) => {
+    await openView(page, open, dir);
+    const view = page.locator("#kbcc-view");
+    await expect(view).toHaveAttribute("data-pane-layout", "compact");
+    await turnOnSplit(page);
+    await expect(view).toHaveAttribute("data-pane-layout", "wide");
+    await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+
+    const inspector = page.locator(".ent-cc-inspector");
+    await expect(inspector).toHaveAttribute("role", "complementary");
+    const list = await box(page.locator(".ent-cc-tree-panel"));
+    const detail = await box(inspector);
+    expect(list.width).toBeGreaterThanOrEqual(520);
+    expect(detail.width).toBeGreaterThanOrEqual(320);
+    const [left, right] = dir === "rtl" ? [detail, list] : [list, detail];
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1);
+    expect(right.x + right.width).toBeLessThanOrEqual(open.width + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
+    // Each side scrolls by itself: the details stay in place while the list moves.
+    const tree = page.locator(".ent-cc-tree-body");
+    await tree.evaluate((node) => {
+      let scroller: HTMLElement | null = node as HTMLElement;
+      while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1) scroller = scroller.parentElement;
+      if (!scroller) throw new Error("The list does not scroll");
+      scroller.scrollTop = 300;
+    });
+    await expect(inspector.locator(".ent-cc-inspector-header")).toBeInViewport();
+
+    for (const size of [closed, openTall, closedSideways]) {
+      await page.setViewportSize(size);
+      await expect(inspector).toHaveAttribute("role", "dialog");
+      await expect(page.getByRole("button", { name: "Back to main page", exact: true })).toBeInViewport();
+    }
+    await page.setViewportSize(open);
+    await expect(inspector).toHaveAttribute("role", "complementary");
+  });
+}
+
+test("T57: the open Duo keeps one column until split view is chosen", async ({ page }) => {
+  await openView(page, open);
+  await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+  await expect(page.locator(".ent-cc-inspector")).toHaveAttribute("role", "dialog");
+});
+
+async function openModal(page: Page, kind: ModalKind): Promise<Locator> {
+  await page.evaluate((value) => (window as unknown as HarnessWindow).kbccBrowserHarness.openModal(value), kind);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Keyboard heights are estimates: the remaining heights are 360 and 340. */
+const shortScreens: Array<[string, Size]> = [
+  ["closed, sideways", closedSideways],
+  ["closed, keyboard up", { width: 466, height: 360 }],
+  ["open, keyboard up", { width: 951, height: 340 }],
+];
+
+for (const [name, size] of shortScreens) {
+  test(`T58: note organization list can be read on the Duo ${name}`, async ({ page }) => {
+    await openView(page, size);
+    const dialog = await openModal(page, "note-membership");
+    const list = dialog.getByRole("list", { name: "Knowledge-base memberships", exact: true });
+    const row = list.getByRole("listitem").first();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 0.95 });
+    for (const button of ["Close", "Organize…"]) {
+      const action = dialog.locator(".ent-cc-note-membership-actions").getByRole("button", { name: button, exact: true });
+      await action.scrollIntoViewIfNeeded();
+      await expect(action).toBeInViewport({ ratio: 0.95 });
+    }
+  });
+
+  test(`T58: Index Manager footer stays clear of the note list on the Duo ${name}`, async ({ page }) => {
+    await openView(page, size);
+    const dialog = await openModal(page, "index-manager");
+    const row = dialog.locator(".ent-cc-manager-note").first();
+    await row.scrollIntoViewIfNeeded();
+    await expect(row).toBeInViewport({ ratio: 0.95 });
+    const overlaps = await dialog.evaluate((node) => {
+      const footer = node.querySelector(".ent-cc-manager-footer")!.getBoundingClientRect();
+      const selector = ".ent-cc-manager-list, .ent-cc-manager-toolbar, .ent-cc-manager-bulk-actions";
+      return Array.from(node.querySelectorAll(selector)).map((part) => part.getBoundingClientRect())
+        .filter((part) => part.height > 0 && part.bottom > footer.top + 1 && part.top < footer.bottom - 1).length;
+    });
+    expect(overlaps).toBe(0);
+    const close = dialog.locator(".ent-cc-manager-footer").getByRole("button", { name: "Close", exact: true });
+    await close.scrollIntoViewIfNeeded();
+    await expect(close).toBeInViewport({ ratio: 0.95 });
+  });
+}
