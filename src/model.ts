@@ -3683,6 +3683,23 @@ export function enforceStoredTextBounds(data: PluginData): void {
     if (clampedKey !== key) delete data.indexGroupAliases[key];
     data.indexGroupAliases[clampedKey] = value;
   }
+  for (const map of [data.indexGroupByPath, data.displayNameByPath]) {
+    for (const path of Object.keys(map)) map[path] = clampStoredText(map[path]);
+  }
+  for (const view of data.savedViews) {
+    view.name = clampStoredText(view.name);
+    view.query = clampStoredText(view.query);
+  }
+  clampLayoutTitles(data.collections);
+  for (const layout of Object.values(data.portableIndex.libraryLayouts)) clampLayoutTitles(layout);
+  for (const item of [...data.portableIndex.groups, ...data.portableIndex.subjects]) item.title = clampStoredText(item.title);
+}
+
+function clampLayoutTitles(nodes: readonly LayoutSubheading[]): void {
+  for (const node of nodes) {
+    node.title = clampStoredText(node.title);
+    clampLayoutTitles(childSubheadings(node));
+  }
 }
 
 function parseExplicitVersion(input: Record<string, unknown>, label: string): number {
