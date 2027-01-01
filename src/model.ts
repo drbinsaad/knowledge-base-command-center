@@ -3691,7 +3691,7 @@ export function enforceStoredTextBounds(data: PluginData): void {
     view.query = clampStoredText(view.query);
   }
   clampLayoutTitles(data.collections);
-  for (const layout of Object.values(data.portableIndex.libraryLayouts)) clampLayoutTitles(layout);
+  for (const layout of Object.values(data.portableIndex.libraryLayouts ?? {})) clampLayoutTitles(layout);
   for (const item of [...data.portableIndex.groups, ...data.portableIndex.subjects]) item.title = clampStoredText(item.title);
 }
 
