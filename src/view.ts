@@ -3855,12 +3855,15 @@ export class EntVaultCommandCenterView extends ItemView {
       if (Platform.isMobile) {
         parent.addClass("is-search-focused");
         this.syncSearchViewportLayout();
+        // Folding, unfolding or turning the device redraws the view and gives
+        // the search box its focus back. That is not a new search.
+        const keepScroll = this.paneLayoutRenderInProgress;
         this.timerWindow.requestAnimationFrame(() => {
           if (this.viewClosed || !this.contentEl.contains(input) || input.ownerDocument.activeElement !== input) return;
           this.syncSearchViewportLayout();
-          this.resetSearchScrollPosition();
+          if (!keepScroll) this.resetSearchScrollPosition();
         });
-        this.resetSearchScrollPosition();
+        if (!keepScroll) this.resetSearchScrollPosition();
       }
     });
     const scheduleSearchBlur = (): void => {
@@ -5383,6 +5386,8 @@ export class EntVaultCommandCenterView extends ItemView {
       next = width >= MIN_SPLIT_WIDTH && this.getWorkspaceLayoutPreference().tabletSplit ? "wide" : "compact";
     }
     const modeChanged = next !== previous;
+    // Read the scroll places first: the new layout's styles can move them.
+    const scroll = this.paneScrollPositions();
     this.paneWidth = width;
     this.paneLayout = next;
     this.applyPaneLayoutClasses();
@@ -5390,23 +5395,27 @@ export class EntVaultCommandCenterView extends ItemView {
     this.workspaceResize?.refresh();
     if (!allowRender || !modeChanged || this.viewClosed) return;
     if (!this.contentEl.querySelector(".ent-cc-shell")) return;
-    this.renderPaneLayoutChange(previous, next);
+    this.renderPaneLayoutChange(previous, next, scroll);
   }
 
-  private renderPaneLayoutChange(previous: PaneLayout, next: PaneLayout): void {
+  private paneScrollPositions(): { list: number; detail: number } {
+    const wide = this.paneLayout === "wide";
+    const listOwner = wide ? this.treeEl : this.workspaceEl;
+    const detailOwner = wide ? this.inspectorEl : this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
+    return {
+      list: listOwner?.scrollTop ?? this.mobileTreeScrollTop,
+      detail: detailOwner?.scrollTop ?? this.mobileInspectorScrollTop,
+    };
+  }
+
+  private renderPaneLayoutChange(previous: PaneLayout, next: PaneLayout, scroll: { list: number; detail: number }): void {
     const activeElement = this.contentEl.ownerDocument.activeElement;
     const search = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
     const restoreSearchFocus = Boolean(search && activeElement === search);
     const searchSelectionStart = search?.selectionStart ?? null;
     const searchSelectionEnd = search?.selectionEnd ?? null;
     const restoreTreeFocus = Boolean(this.treeEl && activeElement && this.treeEl.contains(activeElement));
-    const listScrollTop = previous === "wide"
-      ? this.treeEl?.scrollTop ?? this.mobileTreeScrollTop
-      : this.workspaceEl?.scrollTop ?? this.mobileTreeScrollTop;
-    const inspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
-    const detailScrollTop = previous === "wide"
-      ? this.inspectorEl?.scrollTop ?? this.mobileInspectorScrollTop
-      : inspectorBody?.scrollTop ?? this.mobileInspectorScrollTop;
+    const { list: listScrollTop, detail: detailScrollTop } = scroll;
 
     // A selected side panel remains the same visible detail route when an
     // iPad rotates or Obsidian narrows this leaf. The inverse transition must
@@ -5425,25 +5434,24 @@ export class EntVaultCommandCenterView extends ItemView {
     this.paneLayoutRenderInProgress = true;
     try {
       this.render(true);
+      const listOwner = next === "wide" ? this.treeEl : this.workspaceEl;
+      if (listOwner) listOwner.scrollTop = listScrollTop;
+      const replacementInspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
+      const detailOwner = next === "wide" ? this.inspectorEl : replacementInspectorBody;
+      if (detailOwner) detailOwner.scrollTop = detailScrollTop;
+      if (restoreSearchFocus) {
+        const replacement = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
+        replacement?.focus({ preventScroll: true });
+        if (replacement && searchSelectionStart !== null && searchSelectionEnd !== null
+          && typeof replacement.setSelectionRange === "function") {
+          replacement.setSelectionRange(searchSelectionStart, searchSelectionEnd);
+        }
+      } else if (restoreTreeFocus && !this.mobileInspectorOpen) {
+        const selected = this.treeEl?.querySelector<HTMLElement>(".ent-cc-subject-row.is-selected .ent-cc-subject-title");
+        (selected ?? this.treeEl)?.focus({ preventScroll: true });
+      }
     } finally {
       this.paneLayoutRenderInProgress = false;
-    }
-
-    const listOwner = next === "wide" ? this.treeEl : this.workspaceEl;
-    if (listOwner) listOwner.scrollTop = listScrollTop;
-    const replacementInspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
-    const detailOwner = next === "wide" ? this.inspectorEl : replacementInspectorBody;
-    if (detailOwner) detailOwner.scrollTop = detailScrollTop;
-    if (restoreSearchFocus) {
-      const replacement = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
-      replacement?.focus({ preventScroll: true });
-      if (replacement && searchSelectionStart !== null && searchSelectionEnd !== null
-        && typeof replacement.setSelectionRange === "function") {
-        replacement.setSelectionRange(searchSelectionStart, searchSelectionEnd);
-      }
-    } else if (restoreTreeFocus && !this.mobileInspectorOpen) {
-      const selected = this.treeEl?.querySelector<HTMLElement>(".ent-cc-subject-row.is-selected .ent-cc-subject-title");
-      (selected ?? this.treeEl)?.focus({ preventScroll: true });
     }
   }
 
