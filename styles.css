@@ -6558,6 +6558,18 @@
     min-height: min(180px, calc(100dvh - 160px));
     max-height: max(120px, calc(100dvh - 160px));
   }
+
+  .ent-cc-note-organizer-render-root {
+    overflow-y: auto;
+  }
+
+  .ent-cc-note-organizer-render-root > * {
+    flex: none;
+  }
+
+  .ent-cc-note-organizer-panel {
+    overflow: visible;
+  }
 }
 /* End active-note knowledge-base status. */
 

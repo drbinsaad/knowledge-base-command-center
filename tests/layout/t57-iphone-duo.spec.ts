@@ -13,7 +13,7 @@ const openTall = { width: 669, height: 951 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 type Size = { width: number; height: number };
-type ModalKind = "index-manager" | "index-manager-available" | "note-membership";
+type ModalKind = "index-manager" | "index-manager-available" | "note-membership" | "organizer" | "quick-organizer";
 type HarnessWindow = Window & { kbccBrowserHarness: { ready: boolean; openModal(kind: ModalKind): void; close(): Promise<void> } };
 let bundle: string;
 let styles: string[];
@@ -160,6 +160,31 @@ for (const [name, size] of shortScreens) {
     await close.scrollIntoViewIfNeeded();
     await expect(close).toBeInViewport({ ratio: 0.95 });
   });
+}
+
+for (const kind of ["organizer", "quick-organizer"] as const) {
+  for (const [name, size] of shortScreens) {
+    test(`T58: ${kind} shows its search box and choices together on the Duo ${name}`, async ({ page }) => {
+      await openView(page, size);
+      const dialog = await openModal(page, kind);
+      const search = dialog.getByRole("searchbox").first();
+      await expect(search).toBeVisible();
+      await search.evaluate((node) => node.scrollIntoView({ block: "start" }));
+      await expect(search).toBeInViewport({ ratio: 0.95 });
+      // Room left under the search box, inside everything that clips it.
+      const room = await search.evaluate((node) => {
+        let bottom = innerHeight;
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          if (getComputedStyle(parent).overflowY !== "visible") bottom = Math.min(bottom, parent.getBoundingClientRect().bottom);
+        }
+        return bottom - node.getBoundingClientRect().bottom;
+      });
+      expect(room).toBeGreaterThanOrEqual(120);
+      const last = dialog.locator(".ent-cc-note-organizer-footer button").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 0.95 });
+    });
+  }
 }
 
 test("T58: the Index Manager keeps Close in view on the closed, upright Duo", async ({ page }) => {
