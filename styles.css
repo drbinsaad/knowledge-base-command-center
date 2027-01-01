@@ -6520,6 +6520,45 @@
     overflow-wrap: anywhere;
   }
 }
+/* Short windows, such as a closed iPhone Duo, a sideways phone or an open
+   keyboard: the window scrolls as a whole, so its list is never squeezed away. */
+@media (max-height: 700px) {
+  .ent-cc-note-membership-detail {
+    overflow-y: auto;
+  }
+
+  .ent-cc-note-membership-detail > * {
+    flex: none;
+  }
+
+  .ent-cc-note-membership-base-list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ent-cc-note-membership-actions {
+    flex-flow: row wrap;
+  }
+
+  .ent-cc-note-membership-actions .ent-cc-button {
+    width: auto;
+  }
+}
+
+@media (max-height: 560px) {
+  .ent-cc-index-manager {
+    overflow-y: auto;
+  }
+
+  .ent-cc-index-manager > :not([hidden]) {
+    flex: none;
+  }
+
+  .ent-cc-index-manager .ent-cc-manager-list:not(.ent-cc-manager-sources) {
+    min-height: min(180px, calc(100dvh - 160px));
+    max-height: max(120px, calc(100dvh - 160px));
+  }
+}
 /* End active-note knowledge-base status. */
 
 /* Workspace controls: readable search scopes, grouped Libraries, and local density. */

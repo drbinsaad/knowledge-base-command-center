@@ -96,6 +96,18 @@ for (const dir of ["ltr", "rtl"]) {
   });
 }
 
+test("T57: the narrowest split still has two panes that scroll by themselves", async ({ page }) => {
+  await openView(page, { width: 864, height: 669 });
+  await turnOnSplit(page);
+  await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "wide");
+  await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+  const sizes = await page.locator(".ent-cc-workspace").evaluate((node) => ({ inner: node.scrollHeight, outer: node.clientHeight, wide: node.scrollWidth - node.clientWidth }));
+  expect(sizes.inner).toBeLessThanOrEqual(sizes.outer + 1);
+  expect(sizes.wide).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 863, height: 669 });
+  await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "compact");
+});
+
 test("T57: the open Duo keeps one column until split view is chosen", async ({ page }) => {
   await openView(page, open);
   await page.getByRole("button", { name: /^Research note 000,/u }).tap();
@@ -149,3 +161,9 @@ for (const [name, size] of shortScreens) {
     await expect(close).toBeInViewport({ ratio: 0.95 });
   });
 }
+
+test("T58: the Index Manager keeps Close in view on the closed, upright Duo", async ({ page }) => {
+  await openView(page, closed);
+  const dialog = await openModal(page, "index-manager");
+  await expect(dialog.locator(".ent-cc-manager-footer").getByRole("button", { name: "Close", exact: true })).toBeInViewport({ ratio: 0.95 });
+});
