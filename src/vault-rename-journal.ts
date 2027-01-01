@@ -68,7 +68,9 @@ function cleanVaultPath(value: unknown, label: string): string {
     || value.length > MAX_VAULT_PATH_LENGTH
     || value.startsWith("/")
     || value.endsWith("/")
-    || /[\p{Cc}\p{Cf}]/u.test(value)
+    // Only control characters. Format characters (joined emoji, Arabic direction
+    // marks, zero-width joiners) are legal in real file names.
+    || /\p{Cc}/u.test(value)
     || value.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
     throw new Error(`${label} is malformed.`);
   }
