@@ -6570,6 +6570,14 @@
   .ent-cc-note-organizer-panel {
     overflow: visible;
   }
+
+  /* Next and Apply stay in reach above the keyboard. */
+  .ent-cc-note-organizer-footer {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    background: var(--background-primary);
+  }
 }
 /* End active-note knowledge-base status. */
 

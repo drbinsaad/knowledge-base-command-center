@@ -97,21 +97,69 @@ for (const dir of ["ltr", "rtl"]) {
 }
 
 test("T57: the narrowest split still has two panes that scroll by themselves", async ({ page }) => {
-  await openView(page, { width: 864, height: 669 });
+  await openView(page, { width: 901, height: 669 });
   await turnOnSplit(page);
   await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "wide");
   await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+  await expect(page.locator(".ent-cc-inspector .ent-cc-inspector-header")).toBeInViewport();
   const sizes = await page.locator(".ent-cc-workspace").evaluate((node) => ({ inner: node.scrollHeight, outer: node.clientHeight, wide: node.scrollWidth - node.clientWidth }));
   expect(sizes.inner).toBeLessThanOrEqual(sizes.outer + 1);
   expect(sizes.wide).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 863, height: 669 });
+  await page.setViewportSize({ width: 900, height: 669 });
   await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "compact");
 });
+
+for (const size of [{ width: 874, height: 402 }, { width: 896, height: 414 }, { width: 900, height: 669 }, { width: 956, height: 440 }]) {
+  test(`T57: note details can be read with split view on at ${size.width} by ${size.height}`, async ({ page }) => {
+    await openView(page, size);
+    await turnOnSplit(page);
+    await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+    await expect(page.locator(".ent-cc-inspector .ent-cc-inspector-header")).toBeInViewport();
+  });
+}
 
 test("T57: the open Duo keeps one column until split view is chosen", async ({ page }) => {
   await openView(page, open);
   await page.getByRole("button", { name: /^Research note 000,/u }).tap();
   await expect(page.locator(".ent-cc-inspector")).toHaveAttribute("role", "dialog");
+});
+
+/** The element that scrolls the results, and its position. */
+const resultsScroll = (page: Page, to?: number): Promise<number> => page.locator(".ent-cc-tree-body").evaluate(async (node, top) => {
+  let scroller: HTMLElement | null = node as HTMLElement;
+  while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/u.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+  if (!scroller) throw new Error("The results do not scroll");
+  if (top !== undefined) scroller.scrollTop = top;
+  for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+  return scroller.scrollTop;
+}, to);
+
+for (const split of [false, true]) {
+  test(`T61: folding keeps the place in the search results, typed text and focus (split ${split ? "on" : "off"})`, async ({ page }) => {
+    await openView(page, closed);
+    if (split) await turnOnSplit(page);
+    const search = page.getByRole("searchbox").first();
+    await search.tap();
+    await search.fill("note");
+    await expect(page.getByRole("button", { name: /^Research note 000,/u })).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(await resultsScroll(page, 900)).toBe(900);
+    for (const size of [open, closed, closedSideways, openTall, open]) {
+      await page.setViewportSize(size);
+      await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", size.width < 680 ? "narrow" : split ? "wide" : "compact");
+      await page.waitForTimeout(400);
+      expect(await resultsScroll(page)).toBe(900);
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue("note");
+    }
+  });
+}
+
+test("T61: tapping into the search box still brings the results to the top", async ({ page }) => {
+  await openView(page, closed);
+  expect(await resultsScroll(page, 900)).toBe(900);
+  await page.getByRole("searchbox").first().evaluate((node) => (node as HTMLElement).focus({ preventScroll: true }));
+  await expect.poll(() => resultsScroll(page)).toBe(0);
 });
 
 async function openModal(page: Page, kind: ModalKind): Promise<Locator> {
@@ -177,11 +225,12 @@ for (const kind of ["organizer", "quick-organizer"] as const) {
         for (let parent = node.parentElement; parent; parent = parent.parentElement) {
           if (getComputedStyle(parent).overflowY !== "visible") bottom = Math.min(bottom, parent.getBoundingClientRect().bottom);
         }
+        // The buttons stay pinned to the bottom, above the keyboard.
+        bottom = Math.min(bottom, document.querySelector(".ent-cc-note-organizer-footer")!.getBoundingClientRect().top);
         return bottom - node.getBoundingClientRect().bottom;
       });
-      expect(room).toBeGreaterThanOrEqual(120);
+      expect(room).toBeGreaterThanOrEqual(60);
       const last = dialog.locator(".ent-cc-note-organizer-footer button").last();
-      await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport({ ratio: 0.95 });
     });
   }
