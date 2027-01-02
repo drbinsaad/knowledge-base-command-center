@@ -69,8 +69,8 @@ test("T60: a group name near the limit keeps its manual note order after a resta
     data.indexGroupByPath = { "Notes/A.md": name, "Notes/B.md": name };
     data.curriculumVisual.orderByContainer = { [curriculumContainerKey(name, null)]: ["Notes/B.md", "Notes/A.md"] };
     enforceStoredTextBounds(data);
-    const loaded = migrateStore(JSON.parse(JSON.stringify(createDefaultStore(data, 1, "vault-t60")))).bases[0]!.data;
-    const saved = loaded.indexGroupByPath["Notes/A.md"]!;
+    const loaded = migrateStore(JSON.parse(JSON.stringify(createDefaultStore(data, 1, "vault-t60")))).bases[0].data;
+    const saved = loaded.indexGroupByPath["Notes/A.md"];
     assert.deepEqual(loaded.curriculumVisual.orderByContainer[curriculumContainerKey(saved, null)], ["Notes/B.md", "Notes/A.md"]);
   }
 });
@@ -90,8 +90,8 @@ test("T59: this device's Undo history survives a selected or collapsed note with
     data.collapsed.curriculumNodes = [path];
     const state = createDeviceLocalPluginState(createDefaultStore(data, 1, "vault-t59"));
     const parsed = parseDeviceLocalPluginState(JSON.parse(JSON.stringify(state)));
-    assert.equal(parsed.bases[0]!.view.selectedPath, path);
-    assert.deepEqual(parsed.bases[0]!.view.collapsed.curriculumNodes, [path]);
+    assert.equal(parsed.bases[0].view.selectedPath, path);
+    assert.deepEqual(parsed.bases[0].view.collapsed.curriculumNodes, [path]);
   }
 });
 
