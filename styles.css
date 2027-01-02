@@ -6872,6 +6872,11 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Safari would scroll the list to bring the pinned search box out of the reserved space. */
+.ent-cc-view .ent-cc-shell.is-search-focused .ent-cc-workspace {
+  scroll-padding-top: 0;
+}
+
 .ent-cc-view .is-mobile-browse .ent-cc-tree-panel {
   min-height: 0;
   overflow: visible;
