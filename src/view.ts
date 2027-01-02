@@ -5394,6 +5394,7 @@ export class EntVaultCommandCenterView extends ItemView {
       next = width >= MIN_SPLIT_WIDTH && this.usesSplitView() ? "wide" : "compact";
     }
     const modeChanged = next !== previous;
+    const resized = width !== this.paneWidth;
     // Read the scroll places first: the new layout's styles can move them.
     const scroll = this.paneScrollPositions();
     this.paneWidth = width;
@@ -5403,7 +5404,7 @@ export class EntVaultCommandCenterView extends ItemView {
     this.workspaceResize?.refresh();
     if (!allowRender || this.viewClosed) return;
     if (modeChanged && this.contentEl.querySelector(".ent-cc-shell")) this.renderPaneLayoutChange(previous, next, scroll);
-    this.galleryPlace?.restore();
+    if (resized) this.galleryPlace?.restore(scroll.list);
   }
 
   private paneScrollPositions(): { list: number; detail: number } {
@@ -5474,6 +5475,7 @@ export class EntVaultCommandCenterView extends ItemView {
       this.contentEl,
       () => this.paneLayout === "wide" ? this.treeEl : this.workspaceEl,
       () => Math.abs(measuredPaneWidth(this.contentEl) - this.paneWidth) < 1,
+      () => [this.plugin.getActiveKnowledgeBaseId(), this.plugin.data.activeTab, this.query].join("\n"),
     );
     this.paneResizeCleanup = observePaneWidth(this.contentEl, (width) => {
       if (this.viewClosed) return;
@@ -5568,7 +5570,7 @@ export class EntVaultCommandCenterView extends ItemView {
 
   private usesSplitView(): boolean {
     return this.getWorkspaceLayoutPreference().tabletSplit
-      || (!this.splitChosen && Platform.isMobile && isOpenFoldingPhone(this.contentEl.ownerDocument.defaultView?.screen));
+      || (!this.splitChosen && Platform.isIosApp && isOpenFoldingPhone(this.contentEl.ownerDocument.defaultView?.screen));
   }
 
   private saveWorkspaceLayoutPreference(): void {

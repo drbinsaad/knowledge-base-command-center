@@ -64,6 +64,8 @@ interface SearchOptions {
 
 const parameters = new URLSearchParams(location.hash.slice(1));
 Platform.isMobile = parameters.get("mobile") === "true";
+// A folding phone is recognised only in the iPhone app.
+Object.assign(Platform, { isIosApp: Platform.isMobile });
 const mobileSpace = parameters.get("scenario") === "mobile-space";
 const touchDrag = parameters.get("scenario") === "touch-drag";
 const libraryGallery = parameters.get("scenario") === "library-gallery";

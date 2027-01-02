@@ -8,7 +8,7 @@ import {
 import { DeleteArchivedLibraryModal, LibraryEditorModal } from "./library-form-modals";
 import { LibraryNoteProfileEditorModal } from "./library-profile-modal";
 import { errorMessage, type LibraryDefinition } from "./model";
-import { calculateModalViewportLayout, keepFieldInView, ConfirmModal } from "./modals";
+import { calculateModalViewportLayout, revealFocusedField, ConfirmModal } from "./modals";
 import { createOpenedBaseGuard, type OpenedBaseGuard } from "./opened-base-guard";
 
 type LibrarySettingsSection = "general" | "display" | "creation";
@@ -30,7 +30,6 @@ export class LibrarySettingsModal extends Modal {
   private errorEl: HTMLElement | null = null;
   private statusEl: HTMLElement | null = null;
   private viewportWindow: Window | null = null;
-  private stopKeepingField: (() => void) | null = null;
   private focusTimer: number | null = null;
 
   constructor(
@@ -53,7 +52,6 @@ export class LibrarySettingsModal extends Modal {
     this.viewportWindow?.visualViewport?.addEventListener("resize", this.syncViewportLayout);
     this.viewportWindow?.visualViewport?.addEventListener("scroll", this.syncViewportLayout);
     this.viewportWindow?.addEventListener("resize", this.syncViewportLayout);
-    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.contentEl.addEventListener("focusin", this.handleFocus);
     this.syncViewportLayout();
   }
@@ -62,8 +60,6 @@ export class LibrarySettingsModal extends Modal {
     this.viewportWindow?.visualViewport?.removeEventListener("resize", this.syncViewportLayout);
     this.viewportWindow?.visualViewport?.removeEventListener("scroll", this.syncViewportLayout);
     this.viewportWindow?.removeEventListener("resize", this.syncViewportLayout);
-    this.stopKeepingField?.();
-    this.stopKeepingField = null;
     this.contentEl.removeEventListener("focusin", this.handleFocus);
     if (this.focusTimer !== null) this.viewportWindow?.clearTimeout(this.focusTimer);
     this.viewportWindow = null;
@@ -71,7 +67,7 @@ export class LibrarySettingsModal extends Modal {
     this.modalEl.style.removeProperty("--ent-cc-modal-visual-shift");
   }
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -83,6 +79,7 @@ export class LibrarySettingsModal extends Modal {
     );
     this.modalEl.style.setProperty("--ent-cc-modal-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-modal-visual-shift", `${layout.shift}px`);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleFocus = (event: FocusEvent): void => {

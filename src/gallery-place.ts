@@ -5,7 +5,7 @@
  * view instead and brings it back.
  */
 export class GalleryPlace {
-  private card: { path: string; offset: number } | null = null;
+  private card: { path: string; offset: number; list: string } | null = null;
   /** Where restore() left the list; the place stays until the reader scrolls on. */
   private restoredTop: number | null = null;
   private frame: number | null = null;
@@ -15,6 +15,8 @@ export class GalleryPlace {
     private readonly scroller: () => HTMLElement | null,
     /** False while the width has changed but the layout has not followed yet. */
     private readonly settled: () => boolean,
+    /** Names the list on screen, so a place is never used in another one. */
+    private readonly list: () => string,
   ) {
     // Scroll events do not bubble, but the root sees them while they go down.
     root.addEventListener("scroll", this.schedule, { capture: true, passive: true });
@@ -27,9 +29,10 @@ export class GalleryPlace {
     this.card = null;
   }
 
-  restore(): void {
+  /** `previousTop` is the scroll position before the width changed. */
+  restore(previousTop: number): void {
     const scroller = this.scroller();
-    if (!this.card || !scroller) return;
+    if (!this.card || !scroller || previousTop <= 0 || this.card.list !== this.list()) return;
     const { path, offset } = this.card;
     const card = this.cards(scroller).find((item) => item.dataset.recordPath === path);
     if (!card) return;
@@ -57,7 +60,7 @@ export class GalleryPlace {
     for (const item of this.cards(scroller)) {
       const offset = item.getBoundingClientRect().top - top;
       if (offset < -1) continue;
-      this.card = { path: item.dataset.recordPath ?? "", offset };
+      this.card = { path: item.dataset.recordPath ?? "", offset, list: this.list() };
       return;
     }
   }

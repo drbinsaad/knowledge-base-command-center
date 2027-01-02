@@ -75,7 +75,10 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
       paragraph = false;
       continue;
     }
-    items = items.filter((column) => column <= indent.column);
+    const open = items.filter((column) => column <= indent.column);
+    // Leaving an item also ends its paragraph: "1. a\n2. b" is two items.
+    if (open.length < items.length) paragraph = false;
+    items = open;
     let base = items[items.length - 1] ?? 0;
     let at = indent;
     let content = rest;

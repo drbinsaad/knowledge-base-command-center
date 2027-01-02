@@ -3038,7 +3038,7 @@ function cleanProfilePathOverride(value: unknown, folder: boolean): string | und
     .replace(/\\/g, "/")
     .replace(/\/{2,}/g, "/")
     .replace(folder ? /^\/+|\/+$/g : /^\/+/, "");
-  if (/\p{Cc}/u.test(normalized)) return undefined;
+  if (/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(normalized)) return undefined;
   const segments = normalized.split("/").map((segment) => segment.trim().toLowerCase());
   if (segments.some((segment) => segment === "." || segment === "..")) return undefined;
   if (segments[0] === ".trash" || isImmutableSourcePath(normalized)) return undefined;

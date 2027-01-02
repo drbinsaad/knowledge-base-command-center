@@ -10,7 +10,7 @@ import {
 } from "./model";
 import {
   calculateModalViewportLayout,
-  keepFieldInView,
+  revealFocusedField,
   createOpenedBaseGuard,
   StringPickerModal,
   VaultFilePickerModal,
@@ -78,10 +78,9 @@ export class LibraryNoteProfileEditorModal extends Modal {
   private folderBrowseButton: HTMLButtonElement | null = null;
   private templateButton: HTMLButtonElement | null = null;
   private viewportWindow: Window | null = null;
-  private stopKeepingField: (() => void) | null = null;
   private viewportSyncTimers: number[] = [];
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -97,6 +96,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
     this.modalEl.style.setProperty("--ent-cc-modal-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-modal-visual-shift", `${layout.shift}px`);
     this.modalEl.toggleClass("is-virtual-keyboard-open", layout.keyboardOpen);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleViewportFocus = (event: FocusEvent): void => {
@@ -249,8 +249,6 @@ export class LibraryNoteProfileEditorModal extends Modal {
     viewWindow?.visualViewport?.removeEventListener("resize", this.syncViewportLayout);
     viewWindow?.visualViewport?.removeEventListener("scroll", this.syncViewportLayout);
     viewWindow?.removeEventListener("resize", this.syncViewportLayout);
-    this.stopKeepingField?.();
-    this.stopKeepingField = null;
     this.contentEl.removeEventListener("focusin", this.handleViewportFocus);
     for (const timer of this.viewportSyncTimers) viewWindow?.clearTimeout(timer);
     this.viewportSyncTimers = [];
@@ -267,7 +265,6 @@ export class LibraryNoteProfileEditorModal extends Modal {
     viewWindow.visualViewport?.addEventListener("resize", this.syncViewportLayout);
     viewWindow.visualViewport?.addEventListener("scroll", this.syncViewportLayout);
     viewWindow.addEventListener("resize", this.syncViewportLayout);
-    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.contentEl.addEventListener("focusin", this.handleViewportFocus);
     this.scheduleViewportSync();
   }

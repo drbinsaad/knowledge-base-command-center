@@ -37,6 +37,11 @@ test("T63: a refused file is named in the message", () => {
   );
 });
 
+test("T63: hidden marks that reorder a name are still refused, by name, because export refuses them", () => {
+  const { store, facts } = setup(["Notes/Call \u2068Ali\u2069.md"]);
+  assert.throws(() => createNoteOrganizerPlan(store, facts, [], { now: 10 }), /Notes\/Call \uFFFDAli\uFFFD\.md/u);
+});
+
 test("T63: a default folder with a Persian or Arabic mark is kept", () => {
   const folder = "\u0645\u06CC\u200C\u062E";
   assert.equal(cleanLibraryNoteProfiles({ reading: { folder } }).reading?.folder, folder);

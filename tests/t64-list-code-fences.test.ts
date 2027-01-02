@@ -13,6 +13,8 @@ const count = (content: string, part: string): number => content.split(part).len
 const lists: Array<[string, string]> = [
   ["on the marker line", "- ```js\n  const a = 1;\n  ```"],
   ["on a numbered marker line", "1. ```\n   code\n   ```"],
+  ["in the second numbered item", "1. a\n2. ```bash\n   x\n   ```"],
+  ["in item ten", "9. a\n10. b\n    ```\n    x\n    ```"],
   ["under a numbered item", "10. Step\n    ```\n    code\n    ```"],
   ["with a tab", "- Step\n\t```\n\tcode\n\t```"],
   ["in a nested list", "- One\n  - Two\n    - ```\n      code\n      ```"],
