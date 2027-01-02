@@ -155,6 +155,19 @@ for (const split of [false, true]) {
   });
 }
 
+for (const size of [closed, closedSideways]) {
+  test(`T61: folding keeps the place in the note details with split view on (to ${size.width} wide)`, async ({ page }) => {
+    await openView(page, open);
+    await turnOnSplit(page);
+    await page.getByRole("button", { name: /^Research note 000,/u }).tap();
+    expect(await page.locator(".ent-cc-inspector").evaluate((node) => { node.scrollTop = 60; return node.scrollTop; })).toBe(60);
+    await page.setViewportSize(size);
+    await expect(page.locator(".ent-cc-inspector")).toHaveAttribute("role", "dialog");
+    // Text wraps again at the new width, so the same line may sit a few pixels off.
+    await expect.poll(() => page.locator(".ent-cc-inspector-body").evaluate((node) => Math.abs(node.scrollTop - 60))).toBeLessThanOrEqual(10);
+  });
+}
+
 test("T61: tapping into the search box still brings the results to the top", async ({ page }) => {
   await openView(page, closed);
   expect(await resultsScroll(page, 900)).toBe(900);
@@ -234,6 +247,28 @@ for (const kind of ["organizer", "quick-organizer"] as const) {
       await expect(last).toBeInViewport({ ratio: 0.95 });
     });
   }
+}
+
+for (const [name, size] of shortScreens) {
+  test(`T58: the organizer buttons never cover the control in use on the Duo ${name}`, async ({ page }) => {
+    await openView(page, size);
+    const dialog = await openModal(page, "organizer");
+    await dialog.getByRole("searchbox").first().focus();
+    let reached = 0;
+    for (let step = 0; step < 14; step += 1) {
+      await page.keyboard.press("Tab");
+      const hidden = await page.evaluate(() => {
+        const control = document.activeElement;
+        const footer = document.querySelector(".ent-cc-note-organizer-footer")!;
+        if (!control?.closest(".ent-cc-note-organizer-panel")) return null;
+        return control.getBoundingClientRect().bottom > footer.getBoundingClientRect().top + 1;
+      });
+      if (hidden === null) continue;
+      reached += 1;
+      expect(hidden).toBe(false);
+    }
+    expect(reached).toBeGreaterThan(3);
+  });
 }
 
 test("T58: the Index Manager keeps Close in view on the closed, upright Duo", async ({ page }) => {

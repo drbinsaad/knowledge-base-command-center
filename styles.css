@@ -6561,6 +6561,7 @@
 
   .ent-cc-note-organizer-render-root {
     overflow-y: auto;
+    scroll-padding-bottom: 120px; /* clears the pinned buttons */
   }
 
   .ent-cc-note-organizer-render-root > * {
@@ -7559,6 +7560,9 @@
    breakpoints above, so restore two panes that each scroll by themselves. */
 .ent-cc-view.is-mobile-split .ent-cc-workspace { overflow: hidden; }
 .ent-cc-view.is-mobile-split :is(.ent-cc-tree-panel, .ent-cc-inspector) { min-height: 0; overflow: auto; }
+/* Folding shrinks the window before the layout follows. Hiding the details in
+   that moment would lose the reader's place in them. */
+.ent-cc-view.is-mobile-split .ent-cc-workspace:not(.is-inspector-collapsed) > .ent-cc-inspector { display: block; }
 .ent-cc-view.is-mobile-split .ent-cc-workspace-separator::after {
   content: "";
   position: absolute;
