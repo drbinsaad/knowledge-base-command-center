@@ -396,6 +396,8 @@ function measuredPaneWidth(element: HTMLElement): number {
   );
 }
 
+const SCREEN_RECHECK_DELAYS_MS = [100, 400, 1200];
+
 /**
  * Observe one stable Obsidian leaf element using its owning window. A zero-width
  * callback means the stacked tab is temporarily hidden, not that its layout
@@ -785,6 +787,7 @@ export class EntVaultCommandCenterView extends ItemView {
   private paneLayoutRenderInProgress = false;
   private paneResizeWindow: Window | null = null;
   private paneResizeCleanup: (() => void) | null = null;
+  private screenRecheckCleanup: (() => void) | null = null;
   private collapsedQueues = new Set<string>();
   private showEmptyQueues = false;
   private collapsedCurriculumDomains = new Set<string>();
@@ -5484,10 +5487,30 @@ export class EntVaultCommandCenterView extends ItemView {
         return;
       }
       this.applyPaneWidth(width);
+      this.recheckFoldingScreen();
     });
   }
 
+  /**
+   * WebKit can report the unfolded pane width before `screen` has its new size,
+   * with no later width change. Look again shortly, so the open-phone default
+   * is not lost until the next resize.
+   */
+  private recheckFoldingScreen(): void {
+    this.screenRecheckCleanup?.();
+    this.screenRecheckCleanup = null;
+    const ownerWindow = this.paneResizeWindow;
+    const waiting = (): boolean => !this.viewClosed && this.paneLayout !== "wide" && this.paneWidth >= MIN_SPLIT_WIDTH;
+    if (!ownerWindow || !Platform.isIosApp || this.splitChosen || !waiting()) return;
+    const timers = SCREEN_RECHECK_DELAYS_MS.map((delay) => ownerWindow.setTimeout(() => {
+      if (waiting() && this.usesSplitView()) this.applyPaneWidth(this.paneWidth);
+    }, delay));
+    this.screenRecheckCleanup = () => timers.forEach((timer) => ownerWindow.clearTimeout(timer));
+  }
+
   private unbindPaneLayout(): void {
+    this.screenRecheckCleanup?.();
+    this.screenRecheckCleanup = null;
     this.galleryPlace?.dispose();
     this.galleryPlace = null;
     this.paneResizeCleanup?.();
