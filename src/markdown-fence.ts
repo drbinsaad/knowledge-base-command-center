@@ -49,7 +49,8 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
   /** Text columns of the open list items, outermost first. */
   let items: number[] = [];
   let fence: OpenFence | null = null;
-  let paragraph = false;
+  /** Where an open paragraph started. Its wrapped lines may sit outside its list item. */
+  let paragraph: "none" | "margin" | "item" = "none";
   for (let index = bodyStart; index < lines.length; index += 1) {
     const text = lines[index] ?? "";
     const indent = skipIndent(text, 0, 0);
@@ -63,7 +64,7 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
       fence = null; // The list item ended, and its code with it.
     }
     if (!rest) {
-      paragraph = false;
+      paragraph = "none";
       continue;
     }
     // A fence this close to the margin needs no list to be one.
@@ -72,13 +73,10 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
       inside[index] = true;
       fence = ordinary;
       items = items.filter((column) => column <= indent.column);
-      paragraph = false;
+      paragraph = "none";
       continue;
     }
-    const open = items.filter((column) => column <= indent.column);
-    // Leaving an item also ends its paragraph: "1. a\n2. b" is two items.
-    if (open.length < items.length) paragraph = false;
-    items = open;
+    items = items.filter((column) => column <= indent.column);
     let base = items[items.length - 1] ?? 0;
     let at = indent;
     let content = rest;
@@ -90,7 +88,7 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
       const marker = THEMATIC_BREAK.test(content) ? undefined : LIST_MARKER.exec(content)?.[0];
       // Only a list that starts with 1 may interrupt a paragraph: "… in\n2024. Then".
       if (!marker) break;
-      const interrupts = paragraph && items.length === 0;
+      const interrupts = paragraph === "margin" && items.length === 0;
       if (interrupts && (content.length === marker.length || (/^\d/u.test(marker) && Number.parseInt(marker, 10) !== 1))) break;
       const afterMarker = at.column + marker.length;
       const next = skipIndent(text, at.index + marker.length, afterMarker);
@@ -99,11 +97,12 @@ export function findMarkdownFences(lines: readonly string[], bodyStart: number):
       base = !content || next.column - afterMarker > 4 ? afterMarker + 1 : next.column;
       items.push(base);
       at = next;
-      paragraph = false;
+      paragraph = "none";
       if (!content) break;
     }
     if (fence) inside[index] = true;
-    paragraph = !fence && content !== "" && at.column - base <= 3 && !/^#{1,6}(?:[ \t]|$)/u.test(content);
+    if (fence || !content || /^#{1,6}(?:[ \t]|$)/u.test(content) || THEMATIC_BREAK.test(content)) paragraph = "none";
+    else if (paragraph === "none") paragraph = at.column - base > 3 ? "none" : items.length > 0 ? "item" : "margin";
   }
   // Text added at the margin ends a list item's fence, so only an ordinary one stays open.
   return { inside, unclosed: fence !== null && fence.column === 0 };
