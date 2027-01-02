@@ -170,6 +170,8 @@ for (const size of [closed, closedSideways]) {
 
 test("T61: tapping into the search box still brings the results to the top", async ({ page }) => {
   await openView(page, closed);
+  // Safari puts a newly opened list at its top one frame later.
+  await page.waitForTimeout(200);
   expect(await resultsScroll(page, 900)).toBe(900);
   await page.getByRole("searchbox").first().evaluate((node) => (node as HTMLElement).focus({ preventScroll: true }));
   await expect.poll(() => resultsScroll(page)).toBe(0);
