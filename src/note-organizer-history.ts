@@ -94,7 +94,7 @@ function fingerprint(value: unknown): string {
 function cleanText(value: unknown, label: string, maximum: number): string {
   if (typeof value !== "string") fail(`${label} must be text.`);
   const clean = value.normalize("NFC").trim();
-  if (!clean || clean.length > maximum || /[\p{Cc}\p{Cf}]/u.test(clean)) {
+  if (!clean || clean.length > maximum || /\p{Cc}/u.test(clean)) {
     fail(`${label} is invalid or too long.`);
   }
   return clean;

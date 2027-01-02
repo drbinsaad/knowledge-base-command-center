@@ -313,7 +313,8 @@ function safeStableId(value: unknown, label: string): string {
 function safeText(value: unknown, label: string, maximum: number, allowEmpty = false): string {
   if (typeof value !== "string") fail(`${label} must be text.`);
   const text = value.trim().normalize("NFC");
-  if ((!allowEmpty && !text) || text.length > maximum || /[\p{Cc}\p{Cf}]/u.test(text)) {
+  // Joined emoji and Arabic or Persian marks (Cf) are ordinary in names.
+  if ((!allowEmpty && !text) || text.length > maximum || /\p{Cc}/u.test(text)) {
     fail(`${label} is invalid or too long.`);
   }
   return text;
@@ -322,13 +323,13 @@ function safeText(value: unknown, label: string, maximum: number, allowEmpty = f
 function safePath(value: unknown, label: string): string {
   if (typeof value !== "string") fail(`${label} must be text.`);
   const path = value.normalize("NFC");
-  if (!path || path.length > MAX_TRANSFER_TEXT_LENGTH || path !== path.trim()
-    || path.startsWith("/") || path.includes("\\") || /[\p{Cc}\p{Cf}]/u.test(path)) {
-    fail(`${label} is not a safe vault-relative path.`);
-  }
   const segments = path.split("/");
-  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
-    fail(`${label} is not a safe vault-relative path.`);
+  if (!path || path.length > MAX_TRANSFER_TEXT_LENGTH || path !== path.trim()
+    || path.startsWith("/") || path.includes("\\") || /\p{Cc}/u.test(path)
+    || segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    // Name the file, so that one note can be left out of a long selection.
+    const shown = path.replace(/\p{Cc}/gu, "\uFFFD").slice(0, 200);
+    fail(`${label} is not a safe vault-relative path: “${shown}”. Rename this file or leave it out.`);
   }
   if (!path.toLowerCase().endsWith(".md")) fail(`${label} must identify a Markdown note.`);
   return path;
