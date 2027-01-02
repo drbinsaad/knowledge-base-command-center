@@ -8,7 +8,7 @@ import {
 import { DeleteArchivedLibraryModal, LibraryEditorModal } from "./library-form-modals";
 import { LibraryNoteProfileEditorModal } from "./library-profile-modal";
 import { errorMessage, type LibraryDefinition } from "./model";
-import { calculateModalViewportLayout, ConfirmModal } from "./modals";
+import { calculateModalViewportLayout, revealFocusedField, ConfirmModal } from "./modals";
 import { createOpenedBaseGuard, type OpenedBaseGuard } from "./opened-base-guard";
 
 type LibrarySettingsSection = "general" | "display" | "creation";
@@ -67,7 +67,7 @@ export class LibrarySettingsModal extends Modal {
     this.modalEl.style.removeProperty("--ent-cc-modal-visual-shift");
   }
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -79,6 +79,7 @@ export class LibrarySettingsModal extends Modal {
     );
     this.modalEl.style.setProperty("--ent-cc-modal-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-modal-visual-shift", `${layout.shift}px`);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleFocus = (event: FocusEvent): void => {

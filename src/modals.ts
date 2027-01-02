@@ -638,6 +638,16 @@ export interface ModalViewportLayout {
   shift: number;
 }
 
+/**
+ * Turning or folding the device, or opening the keyboard, can push the field in
+ * use out of its window's view. Call this after a size change to bring it back.
+ */
+export function revealFocusedField(root: HTMLElement, event?: Event): void {
+  if (event?.type !== "resize") return;
+  const field = root.ownerDocument.activeElement;
+  if (field && root.contains(field) && field.matches("input, textarea, select")) field.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 export function calculateModalViewportLayout(
   innerHeight: number,
   viewportHeight: number,
@@ -696,7 +706,7 @@ export class KnowledgeNoteModal extends Modal {
     boolean
   >();
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -712,6 +722,7 @@ export class KnowledgeNoteModal extends Modal {
     this.modalEl.style.setProperty("--ent-cc-modal-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-modal-visual-shift", `${layout.shift}px`);
     this.modalEl.toggleClass("is-virtual-keyboard-open", layout.keyboardOpen);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleViewportFocus = (event: FocusEvent): void => {

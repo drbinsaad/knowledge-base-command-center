@@ -11,6 +11,7 @@ import {
   normalizeLibraryDisplayProfile,
   type LibraryDisplayProfiles,
 } from "./library-display-profile";
+import { findMarkdownFences } from "./markdown-fence";
 
 export const TOPIC_ROOT = "03 Clinical Topics/";
 export const PROCEDURE_ROOT = "04 Procedures/";
@@ -3037,7 +3038,7 @@ function cleanProfilePathOverride(value: unknown, folder: boolean): string | und
     .replace(/\\/g, "/")
     .replace(/\/{2,}/g, "/")
     .replace(folder ? /^\/+|\/+$/g : /^\/+/, "");
-  if (/[\p{Cc}\p{Cf}]/u.test(normalized)) return undefined;
+  if (/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(normalized)) return undefined;
   const segments = normalized.split("/").map((segment) => segment.trim().toLowerCase());
   if (segments.some((segment) => segment === "." || segment === "..")) return undefined;
   if (segments[0] === ".trash" || isImmutableSourcePath(normalized)) return undefined;
@@ -4544,8 +4545,8 @@ export function groupRecordsByGroup(records: VaultRecord[], fallbackGroup: strin
 /**
  * Replace the first top-level Markdown heading. A replacer function is required:
  * a plain replacement string would expand `$&`, `$\'` and `` $` `` inside a title.
- * YAML frontmatter and fenced code blocks are skipped (same fence rules as the
- * attachment inserter); a note with no heading outside them is returned unchanged.
+ * YAML frontmatter and fenced code blocks are skipped (the shared fence
+ * reader); a note with no heading outside them is returned unchanged.
  */
 export function rewriteTopLevelHeading(content: string, title: string): string {
   // CRLF, LF and CR terminators, each left byte-for-byte untouched.
@@ -4563,19 +4564,10 @@ export function rewriteTopLevelHeading(content: string, title: string): string {
   } catch {
     return content; // Unclosed frontmatter: never guess where the body starts.
   }
-  let fence: { character: string; length: number } | null = null;
+  const fences = findMarkdownFences(lines.map((line) => line.text), bodyStart);
   for (let index = bodyStart; index < lines.length; index += 1) {
+    if (fences.inside[index]) continue;
     const text = lines[index]?.text ?? "";
-    if (fence) {
-      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(text);
-      if (closing && closing[1]?.[0] === fence.character && closing[1].length >= fence.length) fence = null;
-      continue;
-    }
-    const opening = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(text);
-    if (opening && !(opening[1]?.startsWith("`") && (opening[2] ?? "").includes("`"))) {
-      fence = { character: opening[1]?.[0] ?? "`", length: opening[1]?.length ?? 3 };
-      continue;
-    }
     // `.` stops at U+2028/U+2029 too, as the original `m`-flag regex did.
     const heading = /^# .+/u.exec(text);
     if (heading) {

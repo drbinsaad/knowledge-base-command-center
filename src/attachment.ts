@@ -1,6 +1,7 @@
 import { normalizePath } from "obsidian";
 import { sanitizeFileName } from "./model";
 import { markdownBodyStartLine } from "./follow-up";
+import { findMarkdownFences } from "./markdown-fence";
 
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 /** Files accepted by one Attach file submission; each file still has its own size limit. */
@@ -141,36 +142,6 @@ function spliceLine(markdown: string, lines: readonly DocumentLine[], index: num
   return `${markdown.slice(0, offset)}${reference}${eol}${markdown.slice(offset)}`;
 }
 
-function fenceState(lines: readonly DocumentLine[], bodyStart: number): { outside: boolean[]; unclosed: boolean } {
-  const outside: boolean[] = [];
-  let fence: { character: "`" | "~"; length: number } | null = null;
-  for (const [index, line] of lines.entries()) {
-    if (index < bodyStart) {
-      outside.push(false);
-      continue;
-    }
-    if (!fence) {
-      // CommonMark allows at most three spaces of indentation before a fence;
-      // deeper indentation is indented-code content, and a backtick fence's
-      // info string cannot contain a backtick, exactly as follow-up.ts parses
-      // the same construct.
-      const match = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line.text);
-      const opening = match && !(match[1]?.startsWith("`") && (match[2] ?? "").includes("`")) ? match : null;
-      outside.push(opening === null);
-      if (!opening) continue;
-      const sequence = opening[1] ?? "";
-      fence = { character: sequence[0] as "`" | "~", length: sequence.length };
-      continue;
-    }
-    outside.push(false);
-    const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line.text);
-    if (!closing) continue;
-    const sequence = closing[1] ?? "";
-    if (sequence[0] === fence.character && sequence.length >= fence.length) fence = null;
-  }
-  return { outside, unclosed: fence !== null };
-}
-
 /**
  * Insert one generated Markdown attachment reference without rewriting any
  * existing prose. Cursor insertion is handled by Obsidian's Editor; this pure
@@ -188,7 +159,8 @@ export function insertAttachmentReference(
   const eol = documentEol(markdown);
   const lines = documentLines(markdown);
   const bodyStart = markdownBodyStartLine(lines.map((line) => line.text));
-  const { outside: outsideFence, unclosed } = fenceState(lines, bodyStart);
+  const { inside, unclosed } = findMarkdownFences(lines.map((line) => line.text), bodyStart);
+  const outsideFence = inside.map((fenced, index) => index >= bodyStart && !fenced);
   if (unclosed) throw new Error("The note contains an unclosed fenced code block. Close it before inserting an attachment link.");
   if (target === "end") return appendLine(markdown, cleanReference, eol);
   if (target === "marker") {

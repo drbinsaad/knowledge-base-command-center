@@ -64,6 +64,8 @@ interface SearchOptions {
 
 const parameters = new URLSearchParams(location.hash.slice(1));
 Platform.isMobile = parameters.get("mobile") === "true";
+// A folding phone is recognised only in the iPhone app.
+Object.assign(Platform, { isIosApp: Platform.isMobile });
 const mobileSpace = parameters.get("scenario") === "mobile-space";
 const touchDrag = parameters.get("scenario") === "touch-drag";
 const libraryGallery = parameters.get("scenario") === "library-gallery";
@@ -193,9 +195,9 @@ if (libraryGallery) {
   data.activeTab = "library:reading";
   data.portableIndex.libraries[0].name = "Books";
   data.settings.libraryDisplayProfiles.reading = normalizeLibraryDisplayProfile({ layout: "cards" });
-  records.splice(0, records.length, ...Array.from({ length: 8 }, (_, index) => record(index, {
+  records.splice(0, records.length, ...Array.from({ length: Number(parameters.get("galleryCount") ?? 8) }, (_, index) => record(index, {
     path: index === 7 ? portablePlaceholderPath("book-7") : `Reading/Book ${index}.md`,
-    title: titles[index],
+    title: titles[index] ?? `Shelf book ${index}`,
     libraryId: "reading", portableId: `book-${index}`, isPlaceholder: index === 7, role: "library", domain: "Books",
   })));
   data.portableIndex.groups = [{ id: "books", title: "Books", order: 0 }];

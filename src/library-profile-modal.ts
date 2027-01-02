@@ -10,6 +10,7 @@ import {
 } from "./model";
 import {
   calculateModalViewportLayout,
+  revealFocusedField,
   createOpenedBaseGuard,
   StringPickerModal,
   VaultFilePickerModal,
@@ -79,7 +80,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
   private viewportWindow: Window | null = null;
   private viewportSyncTimers: number[] = [];
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -95,6 +96,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
     this.modalEl.style.setProperty("--ent-cc-modal-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-modal-visual-shift", `${layout.shift}px`);
     this.modalEl.toggleClass("is-virtual-keyboard-open", layout.keyboardOpen);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleViewportFocus = (event: FocusEvent): void => {

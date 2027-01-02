@@ -3,7 +3,9 @@ import test from "node:test";
 import {
   boundedInspectorWidth,
   DEFAULT_INSPECTOR_WIDTH,
+  hasStoredSplitChoice,
   inspectorWidthBounds,
+  isOpenFoldingPhone,
   keyboardInspectorWidth,
   loadWorkspaceLayoutPreference,
   parseWorkspaceLayoutPreference,
@@ -231,4 +233,19 @@ test("secondary, non-primary and invalid pointer events cannot start a resize", 
   assert.equal(h.width(), 380);
   assert.deepEqual(h.committed, []);
   h.controller.dispose();
+});
+
+test("T65: split view is on by default only for an open folding phone without a stored choice", () => {
+  for (const [width, height, expected] of [
+    [951, 669, true], [669, 951, true], [466, 678, false], [678, 466, false],
+    [744, 1133, false], [1024, 768, false], [600, 1024, false], [440, 956, false],
+  ] as const) assert.equal(isOpenFoldingPhone({ width, height }), expected, `${width} by ${height}`);
+  assert.equal(isOpenFoldingPhone(undefined), false);
+
+  const stored = (value: unknown): boolean => hasStoredSplitChoice({ loadLocalStorage: () => value });
+  assert.equal(stored(null), false);
+  assert.equal(stored({ version: 2, tabletSplit: true }), false);
+  assert.equal(stored({ version: 1, tabletSplit: false }), true);
+  assert.equal(stored({ version: 1, tabletSplit: true }), true);
+  assert.equal(hasStoredSplitChoice({ loadLocalStorage: () => { throw new Error("blocked"); } }), false);
 });

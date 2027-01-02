@@ -1,4 +1,5 @@
 import { parseYaml } from "obsidian";
+import { findMarkdownFences } from "./markdown-fence";
 
 export const FOLLOW_UP_START_MARKER = "<!-- kbcc-follow-up:start:v1 -->";
 export const FOLLOW_UP_END_MARKER = "<!-- kbcc-follow-up:end -->";
@@ -434,27 +435,9 @@ function markIgnoredMarkdown(lines: MarkdownLine[], hasBom: boolean): void {
     }
   }
 
-  let fenceCharacter = "";
-  let fenceLength = 0;
-  for (const line of lines) {
-    if (line.ignored) continue;
-    if (fenceCharacter) {
-      line.ignored = true;
-      const closing = /^( {0,3})(`+|~+)[ \t]*$/u.exec(line.text);
-      if (closing && closing[2]?.[0] === fenceCharacter && closing[2].length >= fenceLength) {
-        fenceCharacter = "";
-      }
-      continue;
-    }
-    const opening = /^( {0,3})(`{3,}|~{3,})(.*)$/u.exec(line.text);
-    if (!opening) continue;
-    const fence = opening[2] ?? "";
-    if (fence.startsWith("`") && (opening[3] ?? "").includes("`")) continue;
-    fenceCharacter = fence[0] ?? "";
-    fenceLength = fence.length;
-    line.ignored = true;
-  }
-  if (fenceCharacter) {
+  const fences = findMarkdownFences(lines.map((line) => line.text), bodyStart);
+  for (const [index, line] of lines.entries()) if (fences.inside[index]) line.ignored = true;
+  if (fences.unclosed) {
     // An unclosed ordinary code fence is valid Markdown. It remains ignored to
     // EOF, and a new managed block is appended only after the fence is closed.
     fail("the Markdown code fence is not closed.");

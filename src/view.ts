@@ -2,7 +2,8 @@ import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from 
 import type EntVaultCommandCenterPlugin from "./main";
 import { countLabel } from "./note-organizer-surfaces";
 import { captureViewFocus, restoreViewFocus, readableStatus, relativeUpdatedTime, recordAvailabilitySummary } from "./view-state";
-import { DEFAULT_INSPECTOR_WIDTH, MIN_SPLIT_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
+import { GalleryPlace } from "./gallery-place";
+import { DEFAULT_INSPECTOR_WIDTH, MIN_SPLIT_WIDTH, hasStoredSplitChoice, isOpenFoldingPhone, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
 import { cleanSearchViewFilters, type SearchViewFilters } from "./model";
 import type { CatalogPlacementTarget } from "./main";
 import { IndexManagerModal, REMOVAL_PLACEMENT_AND_UNDO_NOTE, type ManagerTab } from "./index-manager";
@@ -395,6 +396,8 @@ function measuredPaneWidth(element: HTMLElement): number {
   );
 }
 
+const SCREEN_RECHECK_DELAYS_MS = [100, 400, 1200];
+
 /**
  * Observe one stable Obsidian leaf element using its owning window. A zero-width
  * callback means the stacked tab is temporarily hidden, not that its layout
@@ -723,6 +726,9 @@ export class EntVaultCommandCenterView extends ItemView {
   private noteDetailsOpen = false;
   private inspectorSelectedByUser = false;
   private workspaceLayoutPreference: WorkspaceLayoutPreference = { inspectorWidth: DEFAULT_INSPECTOR_WIDTH, tabletSplit: false };
+  private galleryPlace: GalleryPlace | null = null;
+  /** False until the user turns split view on or off on this device. */
+  private splitChosen = false;
   private workspaceResize: WorkspaceResizeController | null = null;
   private inspectorExpanded = false;
   private inspectorExpandedReturn: { path: string; listScrollTop: number; detailScrollTop: number } | null = null;
@@ -781,6 +787,7 @@ export class EntVaultCommandCenterView extends ItemView {
   private paneLayoutRenderInProgress = false;
   private paneResizeWindow: Window | null = null;
   private paneResizeCleanup: (() => void) | null = null;
+  private screenRecheckCleanup: (() => void) | null = null;
   private collapsedQueues = new Set<string>();
   private showEmptyQueues = false;
   private collapsedCurriculumDomains = new Set<string>();
@@ -820,6 +827,7 @@ export class EntVaultCommandCenterView extends ItemView {
   async onOpen(): Promise<void> {
     this.viewClosed = false;
     this.workspaceLayoutPreference = loadWorkspaceLayoutPreference(this.app);
+    this.splitChosen = hasStoredSplitChoice(this.app);
     this.bindWindowMigration();
     this.measureAndApplyPaneLayout(false);
     await this.reload();
@@ -3390,7 +3398,10 @@ export class EntVaultCommandCenterView extends ItemView {
       workspace.toggleClass("is-inspector-collapsed", !this.inspectorSelectedByUser);
       workspace.toggleClass("is-inspector-expanded", this.inspectorExpanded && this.inspectorSelectedByUser);
       this.workspaceResize = new WorkspaceResizeController(workspace, separator, this.getWorkspaceLayoutPreference().inspectorWidth, (width) => {
-        this.getWorkspaceLayoutPreference().inspectorWidth = width;
+        const preference = this.getWorkspaceLayoutPreference();
+        // Saving the width must not store "off" for a split that is on by default.
+        preference.tabletSplit = this.usesSplitView();
+        preference.inspectorWidth = width;
         this.saveWorkspaceLayoutPreference();
       });
     } else {
@@ -5380,12 +5391,13 @@ export class EntVaultCommandCenterView extends ItemView {
     const previous = this.paneLayout;
     let next = classifyPaneWidth(width);
     // Mobile keeps the browse/detail route at every width until split view is
-    // chosen. That choice then applies wherever both sides fit, which includes
-    // an open iPhone Duo (951 points), below the desktop breakpoint.
+    // on: by choice, or by default on an open folding phone. It then applies
+    // wherever both sides fit, which is below the desktop breakpoint.
     if (Platform.isMobile && next !== "narrow") {
-      next = width >= MIN_SPLIT_WIDTH && this.getWorkspaceLayoutPreference().tabletSplit ? "wide" : "compact";
+      next = width >= MIN_SPLIT_WIDTH && this.usesSplitView() ? "wide" : "compact";
     }
     const modeChanged = next !== previous;
+    const resized = width !== this.paneWidth;
     // Read the scroll places first: the new layout's styles can move them.
     const scroll = this.paneScrollPositions();
     this.paneWidth = width;
@@ -5393,9 +5405,9 @@ export class EntVaultCommandCenterView extends ItemView {
     this.applyPaneLayoutClasses();
     this.workspaceResize?.cancel();
     this.workspaceResize?.refresh();
-    if (!allowRender || !modeChanged || this.viewClosed) return;
-    if (!this.contentEl.querySelector(".ent-cc-shell")) return;
-    this.renderPaneLayoutChange(previous, next, scroll);
+    if (!allowRender || this.viewClosed) return;
+    if (modeChanged && this.contentEl.querySelector(".ent-cc-shell")) this.renderPaneLayoutChange(previous, next, scroll);
+    if (resized) this.galleryPlace?.restore(scroll.list);
   }
 
   private paneScrollPositions(): { list: number; detail: number } {
@@ -5446,7 +5458,7 @@ export class EntVaultCommandCenterView extends ItemView {
           && typeof replacement.setSelectionRange === "function") {
           replacement.setSelectionRange(searchSelectionStart, searchSelectionEnd);
         }
-      } else if (restoreTreeFocus && !this.mobileInspectorOpen) {
+      } else if (restoreTreeFocus && !this.mobileInspectorOpen && !this.treeEl?.contains(this.contentEl.ownerDocument.activeElement)) {
         const selected = this.treeEl?.querySelector<HTMLElement>(".ent-cc-subject-row.is-selected .ent-cc-subject-title");
         (selected ?? this.treeEl)?.focus({ preventScroll: true });
       }
@@ -5462,6 +5474,12 @@ export class EntVaultCommandCenterView extends ItemView {
     if (this.paneResizeCleanup && this.paneResizeWindow === ownerWindow) return;
     this.unbindPaneLayout();
     this.paneResizeWindow = ownerWindow;
+    this.galleryPlace = new GalleryPlace(
+      this.contentEl,
+      () => this.paneLayout === "wide" ? this.treeEl : this.workspaceEl,
+      () => Math.abs(measuredPaneWidth(this.contentEl) - this.paneWidth) < 1,
+      () => [this.plugin.getActiveKnowledgeBaseId(), this.plugin.data.activeTab, this.query].join("\n"),
+    );
     this.paneResizeCleanup = observePaneWidth(this.contentEl, (width) => {
       if (this.viewClosed) return;
       if (this.contentEl.ownerDocument.defaultView !== this.paneResizeWindow) {
@@ -5469,10 +5487,33 @@ export class EntVaultCommandCenterView extends ItemView {
         return;
       }
       this.applyPaneWidth(width);
+      this.recheckFoldingScreen();
     });
   }
 
+  /**
+   * WebKit can report the unfolded pane width before `screen` has its new size,
+   * with no later width change. Look again shortly, so the open-phone default
+   * is not lost until the next resize.
+   */
+  private recheckFoldingScreen(): void {
+    this.screenRecheckCleanup?.();
+    this.screenRecheckCleanup = null;
+    const ownerWindow = this.paneResizeWindow;
+    const waiting = (): boolean => !this.viewClosed && this.paneLayout !== "wide" && this.paneWidth >= MIN_SPLIT_WIDTH;
+    if (!ownerWindow || !Platform.isIosApp || this.splitChosen || !waiting()) return;
+    const timers = SCREEN_RECHECK_DELAYS_MS.map((delay) => ownerWindow.setTimeout(() => {
+      // A hidden tab measures zero; its next width report brings it here again.
+      if (waiting() && this.usesSplitView() && measuredPaneWidth(this.contentEl) > 0) this.applyPaneWidth(this.paneWidth);
+    }, delay));
+    this.screenRecheckCleanup = () => timers.forEach((timer) => ownerWindow.clearTimeout(timer));
+  }
+
   private unbindPaneLayout(): void {
+    this.screenRecheckCleanup?.();
+    this.screenRecheckCleanup = null;
+    this.galleryPlace?.dispose();
+    this.galleryPlace = null;
     this.paneResizeCleanup?.();
     this.paneResizeCleanup = null;
     this.paneResizeWindow = null;
@@ -5549,6 +5590,11 @@ export class EntVaultCommandCenterView extends ItemView {
 
   private getWorkspaceLayoutPreference(): WorkspaceLayoutPreference {
     return this.workspaceLayoutPreference ??= { inspectorWidth: DEFAULT_INSPECTOR_WIDTH, tabletSplit: false };
+  }
+
+  private usesSplitView(): boolean {
+    return this.getWorkspaceLayoutPreference().tabletSplit
+      || (!this.splitChosen && Platform.isIosApp && isOpenFoldingPhone(this.contentEl.ownerDocument.defaultView?.screen));
   }
 
   private saveWorkspaceLayoutPreference(): void {
@@ -5663,11 +5709,12 @@ export class EntVaultCommandCenterView extends ItemView {
     const toggle = parent.createEl("button", {
       cls: "ent-cc-button",
       text: "Split view on wide screens",
-      attr: { type: "button", "aria-pressed": String(this.getWorkspaceLayoutPreference().tabletSplit), "data-kbcc-focus": "tablet-split", title: `Show the index and note details side by side when this pane is at least ${MIN_SPLIT_WIDTH} pixels wide. Narrow screens always use full-width details.` },
+      attr: { type: "button", "aria-pressed": String(this.usesSplitView()), "data-kbcc-focus": "tablet-split", title: `Show the index and note details side by side when this pane is at least ${MIN_SPLIT_WIDTH} pixels wide. Narrow screens always use full-width details.` },
     });
     toggle.addEventListener("click", () => {
       const preference = this.getWorkspaceLayoutPreference();
-      preference.tabletSplit = !preference.tabletSplit;
+      preference.tabletSplit = !this.usesSplitView();
+      this.splitChosen = true;
       this.saveWorkspaceLayoutPreference();
       toggle.setAttribute("aria-pressed", String(preference.tabletSplit));
       this.applyPaneWidth(this.paneWidth);

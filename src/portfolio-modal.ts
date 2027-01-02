@@ -2,7 +2,7 @@ import { countLabel } from "./note-organizer-surfaces";
 import { Modal, Notice, Setting } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import { errorMessage } from "./model";
-import { calculateModalViewportLayout, deliverJsonExport, requestJsonImport } from "./modals";
+import { calculateModalViewportLayout, revealFocusedField, deliverJsonExport, requestJsonImport } from "./modals";
 import {
   EMPTY_PORTABLE_SELECTION,
   normalizePortableSelection,
@@ -88,7 +88,7 @@ export class PortfolioTransferModal extends Modal {
   private viewportWindow: Window | null = null;
   private viewportSyncTimers: number[] = [];
 
-  private readonly syncViewportLayout = (): void => {
+  private readonly syncViewportLayout = (event?: Event): void => {
     const viewWindow = this.viewportWindow;
     if (!viewWindow) return;
     const viewport = viewWindow.visualViewport;
@@ -104,6 +104,7 @@ export class PortfolioTransferModal extends Modal {
     this.modalEl.style.setProperty("--ent-cc-portfolio-visual-height", `${layout.height}px`);
     this.modalEl.style.setProperty("--ent-cc-portfolio-visual-shift", `${layout.shift}px`);
     this.modalEl.toggleClass("is-virtual-keyboard-open", layout.keyboardOpen);
+    revealFocusedField(this.contentEl, event);
   };
 
   private readonly handleViewportFocus = (event: FocusEvent): void => {

@@ -522,3 +522,107 @@ test("WF07 R2b a delayed attachment open is dropped after another record is sele
     assert.match(s.feedback()?.textContent ?? "", /Opened f01\.pdf/u, "control: the selected record's own completion reports");
   } finally { await s.close(); }
 });
+
+// ---- T65: WebKit can report the new pane width before `screen` has its new size ----
+
+const DUO_CLOSED = { width: 466, height: 678 };
+const DUO_OPEN = { width: 951, height: 669 };
+
+/** An iPhone Duo view on the closed screen, with timers that run only when the test says so. */
+async function duoOpenClosed() {
+  const platform = Platform as unknown as { isIosApp?: boolean };
+  const previousIos = platform.isIosApp;
+  platform.isIosApp = true;
+  const s = await wf07Open({ mobile: true, width: DUO_CLOSED.width });
+  const timers = new Map<number, { delay: number; run: () => void }>();
+  let nextId = 0;
+  const window = s.dom.window as unknown as Record<string, unknown>;
+  window.screen = DUO_CLOSED;
+  // Only the delayed timers started by a pane report are kept: rendering has its own.
+  let reporting = false;
+  window.setTimeout = (run: () => void, delay = 0): number => {
+    nextId += 1;
+    if (reporting && delay > 0) timers.set(nextId, { delay, run });
+    return nextId;
+  };
+  window.clearTimeout = (id: number): void => { timers.delete(id); };
+  const view = s.view as unknown as { bindPaneLayout(): void; splitChosen: boolean };
+  view.bindPaneLayout();
+  return {
+    ...s, window, timers, view: s.view, internals: view,
+    unfoldPane(): void {
+      s.content.setBoundingClientRect({ width: DUO_OPEN.width, height: DUO_OPEN.height });
+      reporting = true;
+      s.dom.window.dispatch("resize");
+      reporting = false;
+    },
+    runNextTimer(): void {
+      const [id, timer] = [...timers].sort((a, b) => a[1].delay - b[1].delay)[0];
+      timers.delete(id);
+      timer.run();
+    },
+    layout: (): string | null => s.content.getAttribute("data-pane-layout"),
+    async done(): Promise<void> { await s.close(); platform.isIosApp = previousIos; },
+  };
+}
+
+test("T65 the open Duo gets split view when the screen size arrives after the pane width", async () => {
+  const s = await duoOpenClosed();
+  try {
+    s.harness.selectRecord(WF07_ALPHA);
+    s.unfoldPane();
+    assert.equal(s.layout(), "compact", "the screen still reports its closed size");
+    assert.ok(s.timers.size > 0, "a later look at the screen is planned");
+    s.runNextTimer();
+    assert.equal(s.layout(), "compact", "nothing changes while the screen is still closed");
+    s.window.screen = DUO_OPEN;
+    while (s.timers.size) s.runNextTimer();
+    assert.equal(s.layout(), "wide");
+    assert.equal(s.inspector()?.getAttribute("role"), "complementary");
+  } finally { await s.done(); }
+});
+
+test("T65 a stored off choice still wins when the screen size arrives late", async () => {
+  const s = await duoOpenClosed();
+  try {
+    s.unfoldPane();
+    assert.ok(s.timers.size > 0, "a later look at the screen is planned");
+    s.internals.splitChosen = true; // turned off while the look is still pending
+    s.window.screen = DUO_OPEN;
+    while (s.timers.size) s.runNextTimer();
+    assert.equal(s.layout(), "compact");
+  } finally { await s.done(); }
+});
+
+test("T65 a late screen check leaves a hidden tab alone", async () => {
+  const s = await duoOpenClosed();
+  try {
+    s.unfoldPane();
+    s.content.setBoundingClientRect({ width: 0, height: 0 });
+    s.window.screen = DUO_OPEN;
+    while (s.timers.size) s.runNextTimer();
+    assert.equal(s.layout(), "compact", "a hidden tab is not rendered again");
+  } finally { await s.done(); }
+});
+
+test("T65 closing the view or moving it to another window drops the planned screen checks", async () => {
+  const closing = await duoOpenClosed();
+  try {
+    closing.unfoldPane();
+    assert.ok(closing.timers.size > 0);
+    await closing.view.onClose();
+    assert.equal(closing.timers.size, 0, "closing");
+    assert.equal(closing.dom.window.listenerCount("resize"), 0);
+  } finally { await closing.done(); }
+
+  const moving = await duoOpenClosed();
+  try {
+    moving.unfoldPane();
+    assert.ok(moving.timers.size > 0);
+    const other = createFakeDom();
+    Object.defineProperty(moving.content, "ownerDocument", { configurable: true, value: other.document });
+    moving.internals.bindPaneLayout();
+    assert.equal(moving.timers.size, 0, "moving window");
+    assert.equal(moving.dom.window.listenerCount("resize"), 0);
+  } finally { await moving.done(); }
+});

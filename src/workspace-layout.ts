@@ -11,6 +11,27 @@ export const WORKSPACE_SEPARATOR_WIDTH = 24;
  */
 export const MIN_SPLIT_WIDTH = 901;
 
+/**
+ * True when the whole screen is an open folding phone, such as an iPhone Duo
+ * (951 by 669 points). Its short side lies between that of small tablets (600)
+ * and that of the smallest iPad (744), which tells them apart.
+ */
+export function isOpenFoldingPhone(screen: { width: number; height: number } | undefined): boolean {
+  if (!screen) return false;
+  const short = Math.min(screen.width, screen.height);
+  return Math.max(screen.width, screen.height) >= MIN_SPLIT_WIDTH && short >= 640 && short < 744;
+}
+
+/** Whether this device already stores a choice for or against split view. */
+export function hasStoredSplitChoice(storage: LocalLayoutStorage): boolean {
+  try {
+    const value = storage.loadLocalStorage?.(WORKSPACE_LAYOUT_LOCAL_KEY) as { version?: unknown; tabletSplit?: unknown } | null | undefined;
+    return value?.version === 1 && typeof value.tabletSplit === "boolean";
+  } catch {
+    return false;
+  }
+}
+
 export interface WorkspaceLayoutPreference {
   inspectorWidth: number;
   tabletSplit: boolean;
