@@ -249,7 +249,8 @@ for (const device of [
         expect(row.scrollWidth, JSON.stringify(row)).toBeLessThanOrEqual(row.width + 1);
         expect(row.textContained, JSON.stringify(row)).toBe(true);
         expect(row.height).toBeGreaterThanOrEqual(44);
-        expect(row.justifyContent).toBe("flex-start");
+        // Chrome 159 reports the same placement as "flow-start".
+        expect(["flex-start", "flow-start"]).toContain(row.justifyContent);
       }
       await section.getByRole("button", { name: /^Open attachment: SyntheticUnbroken/u }).scrollIntoViewIfNeeded();
       await captureEvidence(page, `attachment-links-${device.name}`);
