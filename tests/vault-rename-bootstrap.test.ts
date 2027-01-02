@@ -376,3 +376,44 @@ test("D03 downgrade: the 0.26.1 reader fails read-only on a v2 journal and delet
   assert.doesNotThrow(() => releasedParse({ version: 1, vaultId: "vault-d03-down", renames: [entry] }));
   assert.equal(parseVaultRenameJournal({ version: 1, vaultId: "vault-d03-down", renames: [entry] }).scope.kind, "bound");
 });
+
+// T59. Joined emoji, Arabic direction marks and zero-width joiners are legal in
+// file names. They must never stop rename repair. Synthetic names only.
+const invisibleNames = [
+  ["a joined emoji", "Team \u{1F469}\u200D\u{1F52C} plan.md"],
+  ["an Arabic direction mark", "\u200Fملاحظة تجريبية.md"],
+  ["a zero-width non-joiner", "Sample\u200Cnote.md"],
+] as const;
+for (const [label, name] of invisibleNames) {
+  test(`T59: a folder rename holding ${label} does not stop later rename repairs`, async () => {
+    const children = ["First.md", name, "Last.md"];
+    const before = [...children.map((child) => `Old/${child}`), "Notes/Alpha.md"];
+    const h = harness({
+      disk: establishedStore("vault-t59", before),
+      files: [new TFolder("Old"), ...before.map((path) => new TFile(path))],
+    });
+    await h.start();
+    h.rename("Old", "New", true);
+    for (const child of children) h.rename(`Old/${child}`, `New/${child}`);
+    h.rename("Notes/Alpha.md", "Notes/Beta.md");
+    await h.internal.vaultRenameRepairQueue;
+    assert.equal(h.internal.pendingVaultRenames.length, 0);
+
+    const next = harness({ disk: h.disk.value, local: h.local, files: [...h.files.values()] });
+    await next.start();
+    assert.deepEqual(next.plugin.data.directIndexPaths, [...children.map((child) => `New/${child}`), "Notes/Beta.md"]);
+  });
+}
+
+test("T59: the first rename before any data file exists accepts a joined emoji", async () => {
+  const h = harness({ disk: null, files: [new TFile("Notes/Alpha.md")] });
+  await h.start();
+  assert.doesNotThrow(() => h.rename("Notes/Alpha.md", `Notes/${invisibleNames[0][1]}`));
+});
+
+test("T59: real control characters in a journal path are still refused", () => {
+  assert.throws(() => parseVaultRenameJournal({
+    version: 2, scope: { kind: "bound", vaultId: "vault-t59" }, blocked: null,
+    renames: [{ oldPath: "Notes/A.md", newPath: "Notes/B\u0000.md", folderRename: false }],
+  }), /malformed/u);
+});

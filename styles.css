@@ -6520,6 +6520,66 @@
     overflow-wrap: anywhere;
   }
 }
+/* Short windows, such as a closed iPhone Duo, a sideways phone or an open
+   keyboard: the window scrolls as a whole, so its list is never squeezed away. */
+@media (max-height: 700px) {
+  .ent-cc-note-membership-detail {
+    overflow-y: auto;
+  }
+
+  .ent-cc-note-membership-detail > * {
+    flex: none;
+  }
+
+  .ent-cc-note-membership-base-list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ent-cc-note-membership-actions {
+    flex-flow: row wrap;
+  }
+
+  .ent-cc-note-membership-actions .ent-cc-button {
+    width: auto;
+  }
+}
+
+@media (max-height: 560px) {
+  .ent-cc-index-manager {
+    overflow-y: auto;
+  }
+
+  .ent-cc-index-manager > :not([hidden]) {
+    flex: none;
+  }
+
+  .ent-cc-index-manager .ent-cc-manager-list:not(.ent-cc-manager-sources) {
+    min-height: min(180px, calc(100dvh - 160px));
+    max-height: max(120px, calc(100dvh - 160px));
+  }
+
+  .ent-cc-note-organizer-render-root {
+    overflow-y: auto;
+    scroll-padding-bottom: 120px; /* clears the pinned buttons */
+  }
+
+  .ent-cc-note-organizer-render-root > * {
+    flex: none;
+  }
+
+  .ent-cc-note-organizer-panel {
+    overflow: visible;
+  }
+
+  /* Next and Apply stay in reach above the keyboard. */
+  .ent-cc-note-organizer-footer {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    background: var(--background-primary);
+  }
+}
 /* End active-note knowledge-base status. */
 
 /* Workspace controls: readable search scopes, grouped Libraries, and local density. */
@@ -6809,6 +6869,11 @@
   padding-block-end: max(16px, var(--view-bottom-spacing, calc(var(--navbar-height, 0px) + var(--navbar-bottom-offset, var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))))));
   overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Safari would scroll the list to bring the pinned search box out of the reserved space. */
+.ent-cc-view .ent-cc-shell.is-search-focused .ent-cc-workspace {
+  scroll-padding-top: 0;
 }
 
 .ent-cc-view .is-mobile-browse .ent-cc-tree-panel {
@@ -7496,6 +7561,13 @@
 .ent-cc-view.is-mobile-split .ent-cc-related-record,
 .ent-cc-view.is-mobile-split .ent-cc-linked-first { min-height: 44px; }
 .ent-cc-view.is-mobile-split .ent-cc-search-option select { height: 44px; /* WebKit ignores min-height */ }
+/* Split view on an open folding phone is narrower than the single-column
+   breakpoints above, so restore two panes that each scroll by themselves. */
+.ent-cc-view.is-mobile-split .ent-cc-workspace { overflow: hidden; }
+.ent-cc-view.is-mobile-split :is(.ent-cc-tree-panel, .ent-cc-inspector) { min-height: 0; overflow: auto; }
+/* Folding shrinks the window before the layout follows. Hiding the details in
+   that moment would lose the reader's place in them. */
+.ent-cc-view.is-mobile-split .ent-cc-workspace:not(.is-inspector-collapsed) > .ent-cc-inspector { display: block; }
 .ent-cc-view.is-mobile-split .ent-cc-workspace-separator::after {
   content: "";
   position: absolute;

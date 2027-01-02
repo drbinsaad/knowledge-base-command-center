@@ -2,7 +2,7 @@ import { ItemView, Menu, Notice, Platform, setIcon, TFile, WorkspaceLeaf } from 
 import type EntVaultCommandCenterPlugin from "./main";
 import { countLabel } from "./note-organizer-surfaces";
 import { captureViewFocus, restoreViewFocus, readableStatus, relativeUpdatedTime, recordAvailabilitySummary } from "./view-state";
-import { DEFAULT_INSPECTOR_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
+import { DEFAULT_INSPECTOR_WIDTH, MIN_SPLIT_WIDTH, loadWorkspaceLayoutPreference, saveWorkspaceLayoutPreference, WorkspaceResizeController, type WorkspaceLayoutPreference } from "./workspace-layout";
 import { cleanSearchViewFilters, type SearchViewFilters } from "./model";
 import type { CatalogPlacementTarget } from "./main";
 import { IndexManagerModal, REMOVAL_PLACEMENT_AND_UNDO_NOTE, type ManagerTab } from "./index-manager";
@@ -3855,12 +3855,15 @@ export class EntVaultCommandCenterView extends ItemView {
       if (Platform.isMobile) {
         parent.addClass("is-search-focused");
         this.syncSearchViewportLayout();
+        // Folding, unfolding or turning the device redraws the view and gives
+        // the search box its focus back. That is not a new search.
+        const keepScroll = this.paneLayoutRenderInProgress;
         this.timerWindow.requestAnimationFrame(() => {
           if (this.viewClosed || !this.contentEl.contains(input) || input.ownerDocument.activeElement !== input) return;
           this.syncSearchViewportLayout();
-          this.resetSearchScrollPosition();
+          if (!keepScroll) this.resetSearchScrollPosition();
         });
-        this.resetSearchScrollPosition();
+        if (!keepScroll) this.resetSearchScrollPosition();
       }
     });
     const scheduleSearchBlur = (): void => {
@@ -5375,11 +5378,16 @@ export class EntVaultCommandCenterView extends ItemView {
   private applyPaneWidth(width: number, allowRender = true): void {
     if (!Number.isFinite(width) || width <= 0) return;
     const previous = this.paneLayout;
-    const measuredLayout = classifyPaneWidth(width);
-    // Tablets keep the mobile browse/detail route even when landscape or a
-    // large screen crosses the desktop two-column breakpoint.
-    const next = Platform.isMobile && !this.getWorkspaceLayoutPreference().tabletSplit && measuredLayout === "wide" ? "compact" : measuredLayout;
+    let next = classifyPaneWidth(width);
+    // Mobile keeps the browse/detail route at every width until split view is
+    // chosen. That choice then applies wherever both sides fit, which includes
+    // an open iPhone Duo (951 points), below the desktop breakpoint.
+    if (Platform.isMobile && next !== "narrow") {
+      next = width >= MIN_SPLIT_WIDTH && this.getWorkspaceLayoutPreference().tabletSplit ? "wide" : "compact";
+    }
     const modeChanged = next !== previous;
+    // Read the scroll places first: the new layout's styles can move them.
+    const scroll = this.paneScrollPositions();
     this.paneWidth = width;
     this.paneLayout = next;
     this.applyPaneLayoutClasses();
@@ -5387,23 +5395,27 @@ export class EntVaultCommandCenterView extends ItemView {
     this.workspaceResize?.refresh();
     if (!allowRender || !modeChanged || this.viewClosed) return;
     if (!this.contentEl.querySelector(".ent-cc-shell")) return;
-    this.renderPaneLayoutChange(previous, next);
+    this.renderPaneLayoutChange(previous, next, scroll);
   }
 
-  private renderPaneLayoutChange(previous: PaneLayout, next: PaneLayout): void {
+  private paneScrollPositions(): { list: number; detail: number } {
+    const wide = this.paneLayout === "wide";
+    const listOwner = wide ? this.treeEl : this.workspaceEl;
+    const detailOwner = wide ? this.inspectorEl : this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
+    return {
+      list: listOwner?.scrollTop ?? this.mobileTreeScrollTop,
+      detail: detailOwner?.scrollTop ?? this.mobileInspectorScrollTop,
+    };
+  }
+
+  private renderPaneLayoutChange(previous: PaneLayout, next: PaneLayout, scroll: { list: number; detail: number }): void {
     const activeElement = this.contentEl.ownerDocument.activeElement;
     const search = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
     const restoreSearchFocus = Boolean(search && activeElement === search);
     const searchSelectionStart = search?.selectionStart ?? null;
     const searchSelectionEnd = search?.selectionEnd ?? null;
     const restoreTreeFocus = Boolean(this.treeEl && activeElement && this.treeEl.contains(activeElement));
-    const listScrollTop = previous === "wide"
-      ? this.treeEl?.scrollTop ?? this.mobileTreeScrollTop
-      : this.workspaceEl?.scrollTop ?? this.mobileTreeScrollTop;
-    const inspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
-    const detailScrollTop = previous === "wide"
-      ? this.inspectorEl?.scrollTop ?? this.mobileInspectorScrollTop
-      : inspectorBody?.scrollTop ?? this.mobileInspectorScrollTop;
+    const { list: listScrollTop, detail: detailScrollTop } = scroll;
 
     // A selected side panel remains the same visible detail route when an
     // iPad rotates or Obsidian narrows this leaf. The inverse transition must
@@ -5422,25 +5434,24 @@ export class EntVaultCommandCenterView extends ItemView {
     this.paneLayoutRenderInProgress = true;
     try {
       this.render(true);
+      const listOwner = next === "wide" ? this.treeEl : this.workspaceEl;
+      if (listOwner) listOwner.scrollTop = listScrollTop;
+      const replacementInspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
+      const detailOwner = next === "wide" ? this.inspectorEl : replacementInspectorBody;
+      if (detailOwner) detailOwner.scrollTop = detailScrollTop;
+      if (restoreSearchFocus) {
+        const replacement = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
+        replacement?.focus({ preventScroll: true });
+        if (replacement && searchSelectionStart !== null && searchSelectionEnd !== null
+          && typeof replacement.setSelectionRange === "function") {
+          replacement.setSelectionRange(searchSelectionStart, searchSelectionEnd);
+        }
+      } else if (restoreTreeFocus && !this.mobileInspectorOpen) {
+        const selected = this.treeEl?.querySelector<HTMLElement>(".ent-cc-subject-row.is-selected .ent-cc-subject-title");
+        (selected ?? this.treeEl)?.focus({ preventScroll: true });
+      }
     } finally {
       this.paneLayoutRenderInProgress = false;
-    }
-
-    const listOwner = next === "wide" ? this.treeEl : this.workspaceEl;
-    if (listOwner) listOwner.scrollTop = listScrollTop;
-    const replacementInspectorBody = this.inspectorEl?.querySelector<HTMLElement>(".ent-cc-inspector-body");
-    const detailOwner = next === "wide" ? this.inspectorEl : replacementInspectorBody;
-    if (detailOwner) detailOwner.scrollTop = detailScrollTop;
-    if (restoreSearchFocus) {
-      const replacement = this.contentEl.querySelector<HTMLInputElement>('.ent-cc-search-box input[type="search"]');
-      replacement?.focus({ preventScroll: true });
-      if (replacement && searchSelectionStart !== null && searchSelectionEnd !== null
-        && typeof replacement.setSelectionRange === "function") {
-        replacement.setSelectionRange(searchSelectionStart, searchSelectionEnd);
-      }
-    } else if (restoreTreeFocus && !this.mobileInspectorOpen) {
-      const selected = this.treeEl?.querySelector<HTMLElement>(".ent-cc-subject-row.is-selected .ent-cc-subject-title");
-      (selected ?? this.treeEl)?.focus({ preventScroll: true });
     }
   }
 
@@ -5652,7 +5663,7 @@ export class EntVaultCommandCenterView extends ItemView {
     const toggle = parent.createEl("button", {
       cls: "ent-cc-button",
       text: "Split view on wide screens",
-      attr: { type: "button", "aria-pressed": String(this.getWorkspaceLayoutPreference().tabletSplit), "data-kbcc-focus": "tablet-split", title: "Show the index and note details side by side when this pane is at least 1050 pixels wide. Narrow screens always use full-width details." },
+      attr: { type: "button", "aria-pressed": String(this.getWorkspaceLayoutPreference().tabletSplit), "data-kbcc-focus": "tablet-split", title: `Show the index and note details side by side when this pane is at least ${MIN_SPLIT_WIDTH} pixels wide. Narrow screens always use full-width details.` },
     });
     toggle.addEventListener("click", () => {
       const preference = this.getWorkspaceLayoutPreference();
