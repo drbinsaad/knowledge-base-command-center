@@ -585,11 +585,23 @@ test("T65 the open Duo gets split view when the screen size arrives after the pa
 test("T65 a stored off choice still wins when the screen size arrives late", async () => {
   const s = await duoOpenClosed();
   try {
-    s.internals.splitChosen = true;
     s.unfoldPane();
+    assert.ok(s.timers.size > 0, "a later look at the screen is planned");
+    s.internals.splitChosen = true; // turned off while the look is still pending
     s.window.screen = DUO_OPEN;
     while (s.timers.size) s.runNextTimer();
     assert.equal(s.layout(), "compact");
+  } finally { await s.done(); }
+});
+
+test("T65 a late screen check leaves a hidden tab alone", async () => {
+  const s = await duoOpenClosed();
+  try {
+    s.unfoldPane();
+    s.content.setBoundingClientRect({ width: 0, height: 0 });
+    s.window.screen = DUO_OPEN;
+    while (s.timers.size) s.runNextTimer();
+    assert.equal(s.layout(), "compact", "a hidden tab is not rendered again");
   } finally { await s.done(); }
 });
 

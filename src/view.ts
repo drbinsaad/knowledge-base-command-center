@@ -5503,7 +5503,8 @@ export class EntVaultCommandCenterView extends ItemView {
     const waiting = (): boolean => !this.viewClosed && this.paneLayout !== "wide" && this.paneWidth >= MIN_SPLIT_WIDTH;
     if (!ownerWindow || !Platform.isIosApp || this.splitChosen || !waiting()) return;
     const timers = SCREEN_RECHECK_DELAYS_MS.map((delay) => ownerWindow.setTimeout(() => {
-      if (waiting() && this.usesSplitView()) this.applyPaneWidth(this.paneWidth);
+      // A hidden tab measures zero; its next width report brings it here again.
+      if (waiting() && this.usesSplitView() && measuredPaneWidth(this.contentEl) > 0) this.applyPaneWidth(this.paneWidth);
     }, delay));
     this.screenRecheckCleanup = () => timers.forEach((timer) => ownerWindow.clearTimeout(timer));
   }
