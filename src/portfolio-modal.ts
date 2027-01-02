@@ -2,7 +2,7 @@ import { countLabel } from "./note-organizer-surfaces";
 import { Modal, Notice, Setting } from "obsidian";
 import type EntVaultCommandCenterPlugin from "./main";
 import { errorMessage } from "./model";
-import { calculateModalViewportLayout, deliverJsonExport, requestJsonImport } from "./modals";
+import { calculateModalViewportLayout, keepFieldInView, deliverJsonExport, requestJsonImport } from "./modals";
 import {
   EMPTY_PORTABLE_SELECTION,
   normalizePortableSelection,
@@ -86,6 +86,7 @@ export class PortfolioTransferModal extends Modal {
   private focusTimer: number | null = null;
   private accessibilityInstanceId = `ent-cc-portfolio-${++portfolioModalSequence}`;
   private viewportWindow: Window | null = null;
+  private stopKeepingField: (() => void) | null = null;
   private viewportSyncTimers: number[] = [];
 
   private readonly syncViewportLayout = (): void => {
@@ -133,6 +134,8 @@ export class PortfolioTransferModal extends Modal {
     viewWindow?.visualViewport?.removeEventListener("resize", this.syncViewportLayout);
     viewWindow?.visualViewport?.removeEventListener("scroll", this.syncViewportLayout);
     viewWindow?.removeEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField?.();
+    this.stopKeepingField = null;
     this.contentEl.removeEventListener("focusin", this.handleViewportFocus);
     for (const timer of this.viewportSyncTimers) viewWindow?.clearTimeout(timer);
     this.viewportSyncTimers = [];
@@ -291,6 +294,7 @@ export class PortfolioTransferModal extends Modal {
     viewWindow.visualViewport?.addEventListener("resize", this.syncViewportLayout);
     viewWindow.visualViewport?.addEventListener("scroll", this.syncViewportLayout);
     viewWindow.addEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.contentEl.addEventListener("focusin", this.handleViewportFocus);
     this.scheduleViewportSync();
   }

@@ -2,6 +2,7 @@ import { Modal, Notice, setIcon, type App } from "obsidian";
 import { renderPath, textDirection } from "./modals";
 import { MAX_NOTE_ORGANIZER_NOTES } from "./note-organizer";
 import { countLabel } from "./note-organizer-surfaces";
+import { keepFieldInView } from "./modals";
 import { hasOrganizerControlCharacters, MAX_ORGANIZER_COLLECTION_CREATIONS, type OrganizerCollectionCreation } from "./note-organizer-collections";
 
 export type NoteOrganizerSource = "command" | "file-menu" | "files-menu" | "drop";
@@ -484,6 +485,7 @@ export class NoteOrganizerModal extends Modal {
   static readonly REVIEW_PAGE_SIZE = REVIEW_PAGE_SIZE;
   static readonly SEARCH_DEBOUNCE_MS = SEARCH_DEBOUNCE_MS;
 
+  private stopKeepingField: (() => void) | null = null;
   private readonly instanceId = `ent-cc-note-organizer-${++organizerInstanceSequence}`;
   private readonly selectedPaths = new Set<string>();
   private readonly expandedFolders = new Set<string>();
@@ -584,6 +586,7 @@ export class NoteOrganizerModal extends Modal {
 
   onOpen(): void {
     this.modalOpen = true;
+    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.modalEl.addClass("ent-cc-note-organizer-modal");
     this.modalEl.toggleClass("is-single-note", this.singleNote);
     this.contentEl.addClass("ent-cc-note-organizer-root");
@@ -600,6 +603,8 @@ export class NoteOrganizerModal extends Modal {
 
   onClose(): void {
     this.modalOpen = false;
+    this.stopKeepingField?.();
+    this.stopKeepingField = null;
     this.snapshotGeneration += 1;
     this.cancelSearchTimer();
     this.contentEl.empty();

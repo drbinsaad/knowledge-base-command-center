@@ -193,9 +193,9 @@ if (libraryGallery) {
   data.activeTab = "library:reading";
   data.portableIndex.libraries[0].name = "Books";
   data.settings.libraryDisplayProfiles.reading = normalizeLibraryDisplayProfile({ layout: "cards" });
-  records.splice(0, records.length, ...Array.from({ length: 8 }, (_, index) => record(index, {
+  records.splice(0, records.length, ...Array.from({ length: Number(parameters.get("galleryCount") ?? 8) }, (_, index) => record(index, {
     path: index === 7 ? portablePlaceholderPath("book-7") : `Reading/Book ${index}.md`,
-    title: titles[index],
+    title: titles[index] ?? `Shelf book ${index}`,
     libraryId: "reading", portableId: `book-${index}`, isPlaceholder: index === 7, role: "library", domain: "Books",
   })));
   data.portableIndex.groups = [{ id: "books", title: "Books", order: 0 }];

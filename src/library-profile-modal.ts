@@ -10,6 +10,7 @@ import {
 } from "./model";
 import {
   calculateModalViewportLayout,
+  keepFieldInView,
   createOpenedBaseGuard,
   StringPickerModal,
   VaultFilePickerModal,
@@ -77,6 +78,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
   private folderBrowseButton: HTMLButtonElement | null = null;
   private templateButton: HTMLButtonElement | null = null;
   private viewportWindow: Window | null = null;
+  private stopKeepingField: (() => void) | null = null;
   private viewportSyncTimers: number[] = [];
 
   private readonly syncViewportLayout = (): void => {
@@ -247,6 +249,8 @@ export class LibraryNoteProfileEditorModal extends Modal {
     viewWindow?.visualViewport?.removeEventListener("resize", this.syncViewportLayout);
     viewWindow?.visualViewport?.removeEventListener("scroll", this.syncViewportLayout);
     viewWindow?.removeEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField?.();
+    this.stopKeepingField = null;
     this.contentEl.removeEventListener("focusin", this.handleViewportFocus);
     for (const timer of this.viewportSyncTimers) viewWindow?.clearTimeout(timer);
     this.viewportSyncTimers = [];
@@ -263,6 +267,7 @@ export class LibraryNoteProfileEditorModal extends Modal {
     viewWindow.visualViewport?.addEventListener("resize", this.syncViewportLayout);
     viewWindow.visualViewport?.addEventListener("scroll", this.syncViewportLayout);
     viewWindow.addEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.contentEl.addEventListener("focusin", this.handleViewportFocus);
     this.scheduleViewportSync();
   }

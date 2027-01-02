@@ -638,6 +638,32 @@ export interface ModalViewportLayout {
   shift: number;
 }
 
+/**
+ * Turning or folding the device, or opening the keyboard, can push the field in
+ * use out of its window's view. Bring it back after each size change.
+ */
+export function keepFieldInView(root: HTMLElement): () => void {
+  const viewWindow = root.ownerDocument.defaultView;
+  if (!viewWindow) return () => undefined;
+  let frame: number | null = null;
+  const reveal = (): void => {
+    frame = null;
+    const field = root.ownerDocument.activeElement;
+    if (field && root.contains(field) && field.matches("input, textarea, select")) field.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  const schedule = (): void => {
+    if (frame !== null) viewWindow.cancelAnimationFrame(frame);
+    frame = viewWindow.requestAnimationFrame(reveal);
+  };
+  viewWindow.addEventListener("resize", schedule);
+  viewWindow.visualViewport?.addEventListener("resize", schedule);
+  return () => {
+    viewWindow.removeEventListener("resize", schedule);
+    viewWindow.visualViewport?.removeEventListener("resize", schedule);
+    if (frame !== null) viewWindow.cancelAnimationFrame(frame);
+  };
+}
+
 export function calculateModalViewportLayout(
   innerHeight: number,
   viewportHeight: number,
@@ -682,6 +708,7 @@ export class KnowledgeNoteModal extends Modal {
   private templateSettingEl: HTMLElement | null = null;
   private errorEl: HTMLElement | null = null;
   private viewportWindow: Window | null = null;
+  private stopKeepingField: (() => void) | null = null;
   private viewportSyncTimers: number[] = [];
   private destinationValueEl: HTMLElement | null = null;
   private contextNoticeEl: HTMLElement | null = null;
@@ -877,6 +904,8 @@ export class KnowledgeNoteModal extends Modal {
     viewport?.removeEventListener("resize", this.syncViewportLayout);
     viewport?.removeEventListener("scroll", this.syncViewportLayout);
     viewWindow?.removeEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField?.();
+    this.stopKeepingField = null;
     this.contentEl.removeEventListener("focusin", this.handleViewportFocus);
     for (const timer of this.viewportSyncTimers) viewWindow?.clearTimeout(timer);
     this.viewportSyncTimers = [];
@@ -926,6 +955,7 @@ export class KnowledgeNoteModal extends Modal {
     viewWindow.visualViewport?.addEventListener("resize", this.syncViewportLayout);
     viewWindow.visualViewport?.addEventListener("scroll", this.syncViewportLayout);
     viewWindow.addEventListener("resize", this.syncViewportLayout);
+    this.stopKeepingField = keepFieldInView(this.contentEl);
     this.contentEl.addEventListener("focusin", this.handleViewportFocus);
     this.scheduleViewportSync();
   }

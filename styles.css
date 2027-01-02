@@ -780,6 +780,7 @@
   color: var(--text-normal);
   font-size: var(--font-ui-small);
   font-variant-numeric: tabular-nums;
+  unicode-bidi: plaintext; /* "61 entries" keeps its order in a right-to-left layout */
 }
 
 .ent-cc-workspace {

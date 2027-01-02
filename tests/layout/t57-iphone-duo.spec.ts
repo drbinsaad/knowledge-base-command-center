@@ -13,7 +13,7 @@ const openTall = { width: 669, height: 951 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 type Size = { width: number; height: number };
-type ModalKind = "index-manager" | "index-manager-available" | "note-membership" | "organizer" | "quick-organizer";
+type ModalKind = "index-manager" | "index-manager-available" | "note-membership" | "organizer" | "quick-organizer" | "note" | "portfolio" | "library-profile-editor" | "library-settings";
 type HarnessWindow = Window & { kbccBrowserHarness: { ready: boolean; openModal(kind: ModalKind): void; close(): Promise<void> } };
 let bundle: string;
 let styles: string[];
@@ -30,9 +30,9 @@ test.beforeAll(async () => {
   styles = await Promise.all(["tests/browser/host.css", "styles.css"].map((name) => readFile(path.join(root, name), "utf8")));
 });
 
-async function openView(page: Page, size: Size, dir = "ltr"): Promise<void> {
+async function openView(page: Page, size: Size, dir = "ltr", options = "count=80"): Promise<void> {
   await page.setViewportSize(size);
-  await page.goto("about:blank#mobile=true&count=80");
+  await page.goto(`about:blank#mobile=true&${options}`);
   await page.setContent(`<!doctype html><html lang="en" dir="${dir}"><body class="theme-light is-mobile${dir === "rtl" ? " mod-rtl" : ""}"><main id="kbcc-view" class="view-content"></main></body></html>`);
   for (const content of styles) await page.addStyleTag({ content });
   await page.addScriptTag({ content: bundle });
@@ -43,10 +43,13 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => (window as unknown as HarnessWindow).kbccBrowserHarness?.close());
 });
 
-async function turnOnSplit(page: Page): Promise<void> {
+async function setSplit(page: Page, on = true): Promise<void> {
   const details = page.locator(".ent-cc-workspace-options > summary");
   await details.tap();
-  await page.getByRole("button", { name: "Split view on wide screens", exact: true }).tap();
+  const toggle = page.getByRole("button", { name: "Split view on wide screens", exact: true });
+  // Already on by default where the whole screen is an open folding phone (T65).
+  if (await toggle.getAttribute("aria-pressed") !== String(on)) await toggle.tap();
+  await expect(toggle).toHaveAttribute("aria-pressed", String(on));
   await details.tap();
 }
 
@@ -60,8 +63,7 @@ for (const dir of ["ltr", "rtl"]) {
   test(`T57: split view works on the open Duo and survives closing and opening it (${dir})`, async ({ page }) => {
     await openView(page, open, dir);
     const view = page.locator("#kbcc-view");
-    await expect(view).toHaveAttribute("data-pane-layout", "compact");
-    await turnOnSplit(page);
+    await setSplit(page);
     await expect(view).toHaveAttribute("data-pane-layout", "wide");
     await page.getByRole("button", { name: /^Research note 000,/u }).tap();
 
@@ -98,7 +100,7 @@ for (const dir of ["ltr", "rtl"]) {
 
 test("T57: the narrowest split still has two panes that scroll by themselves", async ({ page }) => {
   await openView(page, { width: 901, height: 669 });
-  await turnOnSplit(page);
+  await setSplit(page);
   await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "wide");
   await page.getByRole("button", { name: /^Research note 000,/u }).tap();
   await expect(page.locator(".ent-cc-inspector .ent-cc-inspector-header")).toBeInViewport();
@@ -112,16 +114,90 @@ test("T57: the narrowest split still has two panes that scroll by themselves", a
 for (const size of [{ width: 874, height: 402 }, { width: 896, height: 414 }, { width: 900, height: 669 }, { width: 956, height: 440 }]) {
   test(`T57: note details can be read with split view on at ${size.width} by ${size.height}`, async ({ page }) => {
     await openView(page, size);
-    await turnOnSplit(page);
+    await setSplit(page);
     await page.getByRole("button", { name: /^Research note 000,/u }).tap();
     await expect(page.locator(".ent-cc-inspector .ent-cc-inspector-header")).toBeInViewport();
   });
 }
 
-test("T57: the open Duo keeps one column until split view is chosen", async ({ page }) => {
-  await openView(page, open);
-  await page.getByRole("button", { name: /^Research note 000,/u }).tap();
-  await expect(page.locator(".ent-cc-inspector")).toHaveAttribute("role", "dialog");
+test("T65: an open Duo starts with split view, and turning it off is remembered", async ({ page }) => {
+  await openView(page, closed);
+  const view = page.locator("#kbcc-view");
+  await expect(view).toHaveAttribute("data-pane-layout", "narrow");
+  await page.setViewportSize(open);
+  await expect(view).toHaveAttribute("data-pane-layout", "wide");
+  const details = page.locator(".ent-cc-workspace-options > summary");
+  const toggle = page.getByRole("button", { name: "Split view on wide screens", exact: true });
+  await details.tap();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await toggle.tap();
+  await expect(view).toHaveAttribute("data-pane-layout", "compact");
+  await page.setViewportSize(closed);
+  await page.setViewportSize(open);
+  await expect(view).toHaveAttribute("data-pane-layout", "compact");
+});
+
+for (const size of [{ width: 1024, height: 768 }, { width: 1133, height: 744 }, { width: 1180, height: 820 }, { width: 956, height: 440 }, { width: 1024, height: 600 }]) {
+  test(`T65: one column stays the default on other devices (${size.width} by ${size.height})`, async ({ page }) => {
+    await openView(page, size);
+    await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "compact");
+  });
+}
+
+const firstCard = (page: Page): Promise<string> => page.evaluate(() => {
+  const bar = document.querySelector(".ent-cc-mobile-toolbar")?.getBoundingClientRect().bottom ?? 0;
+  const top = Math.max(bar, document.querySelector(".ent-cc-workspace")!.getBoundingClientRect().top);
+  const card = Array.from(document.querySelectorAll<HTMLElement>(".ent-cc-library-card")).find((item) => item.getBoundingClientRect().top >= top - 1);
+  return card?.dataset.recordPath ?? "";
+});
+
+test("T66: a long card gallery keeps your place when the Duo opens, closes and turns", async ({ page }) => {
+  await openView(page, closed, "ltr", "count=80&scenario=library-gallery&galleryCount=90");
+  const card = page.locator('[data-record-path="Reading/Book 40.md"]');
+  await card.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(200);
+  const before = await firstCard(page);
+  expect(before).not.toBe("");
+  for (const size of [open, closed, closedSideways, openTall, closed]) {
+    await page.setViewportSize(size);
+    await page.waitForTimeout(250);
+    await expect(page.locator(`[data-record-path="${before}"]`)).toBeInViewport({ ratio: 0.5 });
+  }
+  expect(await firstCard(page)).toBe(before);
+});
+
+test("T67: keyboard focus stays on the same row when the layout changes", async ({ page }) => {
+  await openView(page, closed);
+  const row = page.getByRole("button", { name: /^Research note 012,/u });
+  await row.focus();
+  for (const size of [open, closed]) {
+    await page.setViewportSize(size);
+    await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", size === open ? "wide" : "narrow");
+    await expect(row).toBeFocused();
+  }
+});
+
+test("T69: the count line reads in the right order in a right-to-left layout", async ({ page }) => {
+  for (const size of [closed, open]) {
+    await openView(page, size, "rtl");
+    const order = await page.locator(".ent-cc-topic-count").evaluate((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const marks: number[] = [];
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        for (const match of (text.textContent ?? "").matchAll(/\S+/gu)) {
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + match[0].length);
+          const place = range.getBoundingClientRect();
+          marks.push(Math.round(place.top) * 10_000 + Math.round(place.left));
+        }
+      }
+      return { marks, sorted: [...marks].sort((a, b) => a - b) };
+    });
+    expect(order.marks.length).toBeGreaterThan(3);
+    expect(order.marks).toEqual(order.sorted);
+    await page.evaluate(() => (window as unknown as HarnessWindow).kbccBrowserHarness.close());
+  }
 });
 
 /** The element that scrolls the results, and its position. */
@@ -137,7 +213,11 @@ const resultsScroll = (page: Page, to?: number): Promise<number> => page.locator
 for (const split of [false, true]) {
   test(`T61: folding keeps the place in the search results, typed text and focus (split ${split ? "on" : "off"})`, async ({ page }) => {
     await openView(page, closed);
-    if (split) await turnOnSplit(page);
+    // The default is on once the Duo is open, so "off" has to be chosen there.
+    await page.setViewportSize(open);
+    await setSplit(page, split);
+    await page.setViewportSize(closed);
+    await expect(page.locator("#kbcc-view")).toHaveAttribute("data-pane-layout", "narrow");
     const search = page.getByRole("searchbox").first();
     await search.tap();
     await search.fill("note");
@@ -158,7 +238,7 @@ for (const split of [false, true]) {
 for (const size of [closed, closedSideways]) {
   test(`T61: folding keeps the place in the note details with split view on (to ${size.width} wide)`, async ({ page }) => {
     await openView(page, open);
-    await turnOnSplit(page);
+    await setSplit(page);
     await page.getByRole("button", { name: /^Research note 000,/u }).tap();
     expect(await page.locator(".ent-cc-inspector").evaluate((node) => { node.scrollTop = 60; return node.scrollTop; })).toBe(60);
     await page.setViewportSize(size);
@@ -247,6 +327,28 @@ for (const kind of ["organizer", "quick-organizer"] as const) {
       await expect(last).toBeInViewport({ ratio: 0.95 });
     });
   }
+}
+
+for (const kind of ["note", "portfolio", "library-profile-editor", "library-settings", "organizer", "quick-organizer"] as const) {
+  test(`T68: the field in use stays visible after turning the closed Duo (${kind})`, async ({ page }) => {
+    await openView(page, closed);
+    const dialog = await openModal(page, kind);
+    const fields = dialog.locator("input:visible:enabled, textarea:visible:enabled, select:visible:enabled");
+    if (kind === "library-settings") await dialog.getByRole("button", { name: "Display", exact: true }).tap();
+    await expect(fields.first()).toBeVisible();
+    // Some windows focus their first field shortly after they open.
+    await page.waitForTimeout(150);
+    await fields.last().evaluate((node) => node.setAttribute("data-field-in-use", ""));
+    const field = dialog.locator("[data-field-in-use]");
+    await field.focus();
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeInViewport({ ratio: 0.9 });
+    for (const size of [closedSideways, closed, { width: 466, height: 360 }]) {
+      await page.setViewportSize(size);
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport({ ratio: 0.9 });
+    }
+  });
 }
 
 for (const [name, size] of shortScreens) {
